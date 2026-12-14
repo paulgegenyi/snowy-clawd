@@ -701,13 +701,11 @@ def kitten(out, kx, ky, b=0.0, tail=0, awake=False, look=0.0):
 
 
 def cat_corner(rects):
-    """The kitten's own bed, a toy mouse and a saucer of milk."""
+    """The kitten's own bed and a saucer of milk."""
     rects += [(22.6, 7.25, 6.8, 0.3, BED_L), (22.2, 7.5, 7.6, 0.9, BED), (22.4, 8.4, 7.2, 0.45, BED), (22.8, 8.85, 6.4, 0.15, "#8f2731"),
               (23.4, 7.32, 5.2, 0.3, BED_IN), (23.4, 7.55, 5.2, 0.1, "#cfc2a8"), (22.2, 7.9, 7.6, 0.1, "#8f2731")]
     for k in range(5):
         rects.append((22.9 + k * 1.4, 8.1, 0.34, 0.16, BED_L))
-    rects += [(31.2, 8.45, 1.3, 0.5, KIT), (32.4, 8.55, 0.3, 0.3, KIT), (31.5, 8.3, 0.4, 0.25, KIT_PINK), (32.45, 8.62, 0.17, 0.08, KIT_EYE),
-              (30.5, 8.8, 0.8, 0.08, KIT_PINK), (30.3, 8.7, 0.3, 0.1, KIT_PINK)]
     rects += [(34.0, 8.45, 3.4, 0.12, "#fffaf0"), (33.8, 8.55, 3.8, 0.25, "#b9b2a6"), (33.9, 8.56, 3.6, 0.2, "#efe9df"),
               (34.4, 8.8, 2.6, 0.2, "#b9b2a6")]
 

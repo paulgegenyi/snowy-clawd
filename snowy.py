@@ -5,7 +5,7 @@
     python snowy.py off               switch both off (and keep them off at the next start)
     python snowy.py panel             open the settings panel
     python snowy.py autostart on|off  start with Claude Code, or not
-    python snowy.py ontop on|off      Always on top: over every window, or only over Claude
+    python snowy.py ontop on|off      Clawd always on top of every window, or only over Claude
                                       ("always on top on|off" works too)
     python snowy.py status            say what is running and what starts with Claude Code
 
@@ -30,7 +30,7 @@ CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 PROGRAMS = {"snow": ("snow_overlay.pyw", snow.PID_FILE), "clawd": ("clawd_overlay.pyw", snow.CLAWD_PID_FILE)}
 NAMES = {"snow": "the snow", "clawd": "Clawd"}
 HELP = ("Type /snowy for the settings, /snowy on or /snowy off to switch the snow and Clawd on or off, "
-        "/snowy ontop on or off for Always on top (over every window, or only over Claude), "
+        "/snowy ontop on or off to keep Clawd on top of every window or only over Claude, "
         "/snowy autostart on or off to choose whether they start with Claude Code, /snowy status to see what runs.")
 
 
@@ -109,7 +109,7 @@ def main(args):
             if not running(part):
                 launch(PROGRAMS[part][0], "start")
         say("Snow and Clawd are on. They show while the Claude app is the window in front "
-            "(/snowy ontop on keeps them always on top). Type /snowy for the settings, /snowy off to switch them off.")
+            "(/snowy ontop on keeps Clawd on top of every window). Type /snowy for the settings, /snowy off to switch them off.")
     elif command == "off":
         remember(snow=False, clawd=False)
         for part in ("snow", "clawd"):
@@ -120,13 +120,13 @@ def main(args):
         say("Opened the Snow & Clawd settings window. " + HELP)
     elif command == "ontop" and len(args) > 1 and args[1] in ("on", "off"):
         settings = snow.load_settings()
-        settings["snow"]["always"] = settings["clawd"]["always"] = args[1] == "on"
+        settings["clawd"]["always"] = args[1] == "on"
         snow.save_settings(settings)
         if args[1] == "on":
-            say("Always on top is on: the snow falls over the whole screen and Clawd stays over every window, "
-                "whatever is in front. Drag him anywhere.")
+            say("Always on top is on: Clawd stays over every window, whatever is in front. Drag him anywhere. "
+                "(The snow always stays inside the Claude window.)")
         else:
-            say("Always on top is off: the snow and Clawd show only while the Claude app is in front.")
+            say("Always on top is off: Clawd shows only while the Claude app is in front.")
     elif command == "autostart" and len(args) > 1 and args[1] in ("on", "off"):
         startup = remember(with_claude_code=args[1] == "on")
         if startup["with_claude_code"]:

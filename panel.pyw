@@ -75,7 +75,6 @@ class Panel:
         self.size = tk.DoubleVar(value=s["size"])
         self.crystals = tk.BooleanVar(value=s["crystals"])
         self.reading = tk.StringVar(value=s["reading_area"])
-        self.snow_always = tk.BooleanVar(value=s["always"])
         self.clawd_always = tk.BooleanVar(value=c["always"])
         self.choices = [clawd.SCENES[0]] + [(key, f"{group}: {label}") for group, items in clawd.GROUPS for key, label in items]
         labels = dict(self.choices)
@@ -115,10 +114,6 @@ class Panel:
             ttk.Radiobutton(body, text=text, value=value, variable=self.reading, command=self.changed).grid(
                 row=row, column=0, columnspan=3, sticky="w", padx=(18, 0))
             row += 1
-        ttk.Checkbutton(body, text="Always on top: snow over the whole screen, even when Claude isn't in front",
-                        variable=self.snow_always, command=self.changed).grid(
-            row=row, column=0, columnspan=3, sticky="w", pady=(8, 0))
-        row += 1
 
         ttk.Separator(body).grid(row=row, column=0, columnspan=3, sticky="ew", pady=14)
         row += 1
@@ -177,8 +172,7 @@ class Panel:
         settings = snow.load_settings()
         settings["snow"].update(
             amount=int(self.amount.get()), opacity=int(self.opacity.get()), speed=int(self.speed.get()),
-            size=int(self.size.get()), crystals=bool(self.crystals.get()), reading_area=self.reading.get(),
-            always=bool(self.snow_always.get()))
+            size=int(self.size.get()), crystals=bool(self.crystals.get()), reading_area=self.reading.get())
         keys = {label: key for key, label in self.choices}
         settings["clawd"].update(scene=keys.get(self.scene.get(), "auto"), change_every=int(self.change.get()),
                                  always=bool(self.clawd_always.get()))

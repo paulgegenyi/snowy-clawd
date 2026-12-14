@@ -1110,7 +1110,6 @@ class Clawd:
         self.menu_open = False
         self.scene_var = tk.StringVar(value=self.mode)
         self.snow_var = tk.BooleanVar(value=False)
-        self.snow_always_var = tk.BooleanVar(value=False)
         self.always_var = tk.BooleanVar(value=self.always)
         self.preview = ScenePreview(self)
         self.drawn = {}                   # per canvas: the shapes on it now, so a frame only changes what moved
@@ -1309,11 +1308,7 @@ class Clawd:
         menu.add_separator()
         self.snow_var.set(snow.is_running(snow.read_pid()))
         menu.add_checkbutton(label="Snow falling", variable=self.snow_var, command=self.toggle_snow)
-        settings = snow.load_settings()
-        self.snow_always_var.set(settings["snow"]["always"])
-        self.always_var.set(settings["clawd"]["always"])
-        menu.add_checkbutton(label="Snow always on top", variable=self.snow_always_var,
-                             command=lambda: self.set_setting("snow", "always", bool(self.snow_always_var.get())))
+        self.always_var.set(snow.load_settings()["clawd"]["always"])
         menu.add_checkbutton(label="Clawd always on top", variable=self.always_var,
                              command=lambda: self.set_setting("clawd", "always", bool(self.always_var.get())))
         menu.add_command(label="Snow & Clawd settings…", command=lambda: launch("panel.pyw"))

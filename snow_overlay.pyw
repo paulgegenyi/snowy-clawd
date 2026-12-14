@@ -1,8 +1,10 @@
 """Snow over the Claude desktop app.
 
-Softly falling snow over the Claude app's window, shown only while Claude is
-the window in front (or, with "Always on top" on, over the whole screen
-whatever is in front). The program draws each kind of flake once, then hands
+Softly falling snow over the Claude app's window. It always falls there while
+Claude is open (not minimised), also when another app is the active one, and
+it sits in the window stacking order directly on top of Claude and nowhere
+else: a window in front of Claude covers the snow too, so it never shows above
+other windows. The program draws each kind of flake once, then hands
 Windows' own screen compositor (DirectComposition) a description of every
 flake's endless fall: where it starts, how fast it falls, how it sways, how a
 crystal turns. Windows plays that loop on the graphics chip by itself, so this
@@ -63,7 +65,6 @@ DEFAULTS = {
         "size": 100,         # percent
         "crystals": True,    # some big flakes are turning six-armed crystals
         "reading_area": "faint",  # the middle of the window: "same", "faint" or "clear"
-        "always": False,     # "Always on top": snow over the whole screen when Claude is not in front
     },
     "clawd": {
         "scene": "auto",     # "auto" = a bit of everything, or one scene kept on a loop
@@ -143,10 +144,6 @@ class WINDOWPLACEMENT(ctypes.Structure):
     ]
 
 
-class MONITORINFO(ctypes.Structure):
-    _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT), ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
-
-
 class GUID(ctypes.Structure):
     _fields_ = [("bytes", ctypes.c_ubyte * 16)]
 
@@ -179,9 +176,18 @@ u32.IsIconic.argtypes = [wt.HWND]
 u32.GetWindowLongW.argtypes = [wt.HWND, INT]
 u32.GetWindowLongW.restype = ctypes.c_long
 u32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, INT]
-u32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
-u32.MonitorFromWindow.restype = ctypes.c_void_p
-u32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
+GW_HWNDNEXT, GW_HWNDPREV = 2, 3
+EVENT_SYSTEM_FOREGROUND = 0x0003
+WINEVENT_OUTOFCONTEXT = 0x0000
+QS_ALLINPUT = 0x04FF
+WINEVENTPROC = ctypes.WINFUNCTYPE(None, wt.HANDLE, wt.DWORD, wt.HWND, ctypes.c_long, ctypes.c_long, wt.DWORD, wt.DWORD)
+u32.GetWindow.argtypes = [wt.HWND, wt.UINT]
+u32.GetWindow.restype = wt.HWND
+u32.IsWindowVisible.argtypes = [wt.HWND]
+u32.SetWinEventHook.argtypes = [wt.DWORD, wt.DWORD, wt.HMODULE, WINEVENTPROC, wt.DWORD, wt.DWORD, wt.DWORD]
+u32.SetWinEventHook.restype = wt.HANDLE
+u32.UnhookWinEvent.argtypes = [wt.HANDLE]
+u32.MsgWaitForMultipleObjects.argtypes = [wt.DWORD, ctypes.c_void_p, wt.BOOL, wt.DWORD, wt.DWORD]
 
 DEFAULT_WINDOW_PROC = ctypes.cast(u32.DefWindowProcW, ctypes.c_void_p).value
 CLASS_NAME = "ClaudeSnowOverlay"
@@ -213,15 +219,6 @@ def window_rect(hwnd):
     rect = wt.RECT()
     if dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(rect), ctypes.sizeof(rect)) != 0:
         user32.GetWindowRect(hwnd, ctypes.byref(rect))
-    return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
-
-
-def screen_area(hwnd):
-    """The screen a window is on, without the taskbar: where the snow falls when always on top."""
-    info = MONITORINFO()
-    info.cbSize = ctypes.sizeof(info)
-    u32.GetMonitorInfoW(u32.MonitorFromWindow(hwnd, 2), ctypes.byref(info))  # MONITOR_DEFAULTTONEAREST
-    rect = info.rcWork
     return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
 
 
@@ -599,13 +596,16 @@ class Snow:
             raise ctypes.WinError()
         self.hwnd = u32.CreateWindowExW(
             WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW
-            | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+            | WS_EX_NOACTIVATE,
             CLASS_NAME, "Snow", WS_POPUP, -32000, -32000, 1, 1, None, None, self.hinst, None,
         )
         if not self.hwnd:
             raise ctypes.WinError()
         u32.SetLayeredWindowAttributes(self.hwnd, 0, 255, LWA_ALPHA)
         self.compositor = Compositor(self.hwnd)
+        self._on_front_change = WINEVENTPROC(self.front_changed)
+        self.front_hook = u32.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None,
+                                              self._on_front_change, 0, 0, WINEVENT_OUTOFCONTEXT)
 
         self.settings = load_settings()
         self.settings_seen = self.settings_time()
@@ -706,11 +706,35 @@ class Snow:
         self.shown = shown
         if shown:
             u32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
-            under = clawd_window()
-            u32.SetWindowPos(self.hwnd, under if under else HWND_TOPMOST, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+            self.keep_above_claude()
         else:
             u32.ShowWindow(self.hwnd, SW_HIDE)
+
+    def keep_above_claude(self):
+        """Sit directly above the Claude window in the stacking order, so the
+        snow covers Claude and nothing else: any window in front of Claude
+        covers the snow too."""
+        if not self.shown or self.claude is None:
+            return
+        below = u32.GetWindow(self.hwnd, GW_HWNDNEXT)
+        while below and below != self.claude and not u32.IsWindowVisible(below):
+            below = u32.GetWindow(below, GW_HWNDNEXT)
+        if below == self.claude:
+            return
+        above = u32.GetWindow(self.claude, GW_HWNDPREV)
+        while above and above != self.hwnd and not u32.IsWindowVisible(above):
+            above = u32.GetWindow(above, GW_HWNDPREV)
+        if above == self.hwnd:
+            return
+        topmost = above and u32.GetWindowLongW(above, GWL_EXSTYLE) & WS_EX_TOPMOST
+        u32.SetWindowPos(self.hwnd, None if not above or topmost else above, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+
+    def front_changed(self, *_):
+        try:
+            self.keep_above_claude()
+        except OSError:
+            pass
 
     def track(self, now):
         if self.claude is None or not u32.IsWindow(self.claude):
@@ -724,24 +748,16 @@ class Snow:
                 self.done = True
             return
         self.last_seen = now
-        front = u32.GetForegroundWindow()
-        if front == self.hwnd:
+        if u32.GetForegroundWindow() == self.hwnd:
             u32.SetForegroundWindow(self.claude)
-            front = self.claude
-        if self.settings["snow"]["always"]:
-            box = screen_area(self.claude)
-            if box != self.box:
-                self.place(box)
-            self.set_shown(True)
-            return
-        in_front = front == self.claude or u32.GetAncestor(front, GA_ROOT) == self.claude or ours_in_front(front)
-        if in_front and not u32.IsIconic(self.claude):
-            box = window_rect(self.claude)
-            if box != self.box:
-                self.place(box)
-            self.set_shown(True)
-        else:
+        if u32.IsIconic(self.claude) or not user32.IsWindowVisible(self.claude):
             self.set_shown(False)
+            return
+        box = window_rect(self.claude)
+        if box != self.box:
+            self.place(box)
+        self.set_shown(True)
+        self.keep_above_claude()
 
     def follow_settings(self):
         changed = self.settings_time()
@@ -793,8 +809,9 @@ class Snow:
                 if now >= next_status:
                     self.write_status()
                     next_status = now + 1.0
-                time.sleep(0.2)
+                u32.MsgWaitForMultipleObjects(0, None, False, 200, QS_ALLINPUT)  # wakes early for window changes
         finally:
+            u32.UnhookWinEvent(self.front_hook)
             u32.DestroyWindow(self.hwnd)
 
 
