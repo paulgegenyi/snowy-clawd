@@ -1,0 +1,11 @@
+Measures how busy Windows' compositor (dwm.exe) and the graphics chip are, through WMI's
+formatted performance classes (their names are not translated, unlike perfmon counters on a
+Hungarian Windows). Paste the body into PowerShell; it samples 6 times, 2 seconds apart.
+
+$samples = 1..6 | ForEach-Object {
+  Start-Sleep -Seconds 2
+  $d = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "Name='dwm'"
+  $g = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | Where-Object { $_.Name -like "*engtype_3D*" } | Measure-Object -Property UtilizationPercentage -Sum
+  [pscustomobject]@{ dwm_cpu_pct_of_one_core = $d.PercentProcessorTime; gpu_3d_pct = $g.Sum }
+}
+$samples

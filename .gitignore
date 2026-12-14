@@ -1,0 +1,15 @@
+# What the programs write while they run
+*.pid
+status.json
+clawd_status.json
+clawd_spot.json
+settings.json
+settings.json.tmp
+__pycache__/
+
+# Earlier versions, kept locally
+archive/
+
+# Pictures the checks save (they can show whatever was on screen)
+checks/*.png
+checks/*.gif
