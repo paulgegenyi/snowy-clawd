@@ -37,6 +37,7 @@ helpers come from snow_overlay.pyw beside this file.
 
 import ctypes
 import ctypes.wintypes as wt
+import difflib
 import importlib.util
 import json
 import math
@@ -1109,6 +1110,7 @@ class Clawd:
         self.snow_always_var = tk.BooleanVar(value=False)
         self.always_var = tk.BooleanVar(value=self.always)
         self.preview = ScenePreview(self)
+        self.drawn = {}                   # per canvas: the shapes on it now, so a frame only changes what moved
 
         self.canvas.bind("<ButtonPress-1>", self.on_press)
         self.canvas.bind("<B1-Motion>", self.on_drag)
@@ -1380,15 +1382,53 @@ class Clawd:
         self.root.after(TICK_MS, self.tick)
 
     def draw(self, rects, glyphs, canvas=None):
+        """Bring the canvas to this frame, touching only the shapes that changed
+        since the last one (most of a scene's props stay put from frame to frame)."""
         c, uw, uh = canvas or self.canvas, self.uw, self.uh
-        c.delete("all")
-        for x, y, w, h, color in rects:
+        cache = self.drawn.setdefault(str(c), {"boxes": [], "ids": [], "texts": [], "tids": []})
+        boxes = []
+        for x, y, w, h, colour in rects:
             x0, y0 = round(x * uw), round(y * uh)
             x1, y1 = round((x + w) * uw), round((y + h) * uh)
             if x1 > x0 and y1 > y0:
-                c.create_rectangle(x0, y0, x1, y1, fill=color, outline="")
-        for x, y, text, color in glyphs:
-            c.create_text(round(x * uw), round(max(0, y) * uh), text=text, fill=color, font=self.font, anchor="nw")
+                boxes.append((x0, y0, x1, y1, colour))
+        texts = [(round(x * uw), round(max(0, y) * uh), text, colour) for x, y, text, colour in glyphs]
+        old, ids = cache["boxes"], cache["ids"]
+        kept = []
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, boxes, autojunk=False).get_opcodes():
+            if tag == "equal":
+                kept += ids[i1:i2]
+                continue
+            spare = ids[i1:i2]
+            for k, box in enumerate(boxes[j1:j2]):
+                if k < len(spare):
+                    if old[i1 + k][:4] != box[:4]:
+                        c.coords(spare[k], *box[:4])
+                    if old[i1 + k][4] != box[4]:
+                        c.itemconfigure(spare[k], fill=box[4])
+                    kept.append(spare[k])
+                else:
+                    item = c.create_rectangle(*box[:4], fill=box[4], outline="")
+                    if kept:
+                        c.tag_raise(item, kept[-1])
+                    else:
+                        c.tag_lower(item)
+                    kept.append(item)
+            for item in spare[j2 - j1:]:
+                c.delete(item)
+        cache["ids"] = ids = kept
+        cache["boxes"] = boxes
+        old, tids = cache["texts"], cache["tids"]
+        for i, text in enumerate(texts):
+            if i >= len(tids):
+                tids.append(c.create_text(text[0], text[1], text=text[2], fill=text[3], font=self.font, anchor="nw"))
+            elif old[i] != text:
+                c.coords(tids[i], text[0], text[1])
+                c.itemconfigure(tids[i], text=text[2], fill=text[3])
+        for item in tids[len(texts):]:
+            c.delete(item)
+        del tids[len(texts):]
+        cache["texts"] = texts
 
     def write_status(self):
         try:

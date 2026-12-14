@@ -314,7 +314,7 @@ def ours_in_front(front):
 def load_settings():
     settings = json.loads(json.dumps(DEFAULTS))
     try:
-        with open(SETTINGS_FILE, encoding="utf-8") as file:
+        with open(SETTINGS_FILE, encoding="utf-8-sig") as file:  # also when an editor added a byte-order mark
             stored = json.load(file)
         for part in settings:
             if isinstance(stored.get(part), dict):
