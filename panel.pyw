@@ -114,7 +114,7 @@ class Panel:
             ttk.Radiobutton(body, text=text, value=value, variable=self.reading, command=self.changed).grid(
                 row=row, column=0, columnspan=3, sticky="w", padx=(18, 0))
             row += 1
-        ttk.Checkbutton(body, text="Keep snowing over the whole screen, even when Claude isn't in front",
+        ttk.Checkbutton(body, text="Always on top: snow over the whole screen, even when Claude isn't in front",
                         variable=self.snow_always, command=self.changed).grid(
             row=row, column=0, columnspan=3, sticky="w", pady=(8, 0))
         row += 1
@@ -126,7 +126,7 @@ class Panel:
         ttk.Checkbutton(body, text="Clawd on screen", variable=self.clawd_on, command=self.toggle_clawd).grid(
             row=row, column=0, columnspan=3, sticky="w", pady=(6, 4))
         row += 1
-        ttk.Checkbutton(body, text="Keep him on top of every window, and let me drag him anywhere",
+        ttk.Checkbutton(body, text="Always on top: over every window, and drag him anywhere",
                         variable=self.clawd_always, command=self.changed).grid(
             row=row, column=0, columnspan=3, sticky="w", pady=(0, 6))
         row += 1

@@ -16,8 +16,8 @@ What he does:
     holding hot chocolate, watching the Christmas lights, asleep in bed, or any
     of his other activities.
 He shows while Claude (or the settings panel, or his menu) is the window in
-front, and stays inside the Claude window; with "on top of every window" on he
-shows whatever is in front and can be dragged anywhere on the screen. Clicks
+front, and stays inside the Claude window; with "Always on top" on he shows
+whatever is in front and can be dragged anywhere on the screen. Clicks
 anywhere but on him go to the window beneath. While he is carried, his scene
 (fireplace, lights, bed...) comes along, so you see the room he will take, and
 when he is put down he is straight back in it. It stops by itself when Claude
@@ -1037,7 +1037,7 @@ class Clawd:
             pass
 
     def bounds(self):
-        """Where he may go: the Claude window, or with "anywhere" every screen."""
+        """Where he may go: the Claude window, or with "Always on top" every screen."""
         if self.always:
             left, top = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)  # the virtual screen
             return left, top, left + user32.GetSystemMetrics(78), top + user32.GetSystemMetrics(79)
@@ -1194,9 +1194,9 @@ class Clawd:
         settings = snow.load_settings()
         self.snow_always_var.set(settings["snow"]["always"])
         self.always_var.set(settings["clawd"]["always"])
-        menu.add_checkbutton(label="Snow over the whole screen, always", variable=self.snow_always_var,
+        menu.add_checkbutton(label="Snow always on top", variable=self.snow_always_var,
                              command=lambda: self.set_setting("snow", "always", bool(self.snow_always_var.get())))
-        menu.add_checkbutton(label="Clawd on top of every window", variable=self.always_var,
+        menu.add_checkbutton(label="Clawd always on top", variable=self.always_var,
                              command=lambda: self.set_setting("clawd", "always", bool(self.always_var.get())))
         menu.add_command(label="Snow & Clawd settings…", command=lambda: launch("panel.pyw"))
         menu.add_separator()
@@ -1277,7 +1277,7 @@ class Clawd:
                     "claude_box": self.box,
                     "working": self.working,
                     "mode": self.mode,
-                    "on_top_of_everything": self.always,
+                    "always_on_top": self.always,
                     "change_every_s": round(self.change_ticks * TICK_MS / 1000) if self.change_ticks else None,
                     "act": self.state["act"],
                 }, file)

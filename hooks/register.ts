@@ -25,8 +25,8 @@ export const register: Register = on => {
     const started = await next(e)
     await $.command.register({
       name: 'snowy',
-      description: 'Snow and a cozy pixel Clawd over Claude: open the settings, or on / off / everywhere on|off / autostart on|off / status',
-      argumentHint: '[on | off | everywhere on|off | autostart on|off | status]',
+      description: 'Snow and a cozy pixel Clawd over Claude: open the settings, or on / off / ontop on|off (always on top) / autostart on|off / status',
+      argumentHint: '[on | off | ontop on|off | autostart on|off | status]',
       immediate: true,
     })
     void snowy($, ['session-start']).catch(() => undefined)

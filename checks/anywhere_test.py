@@ -1,5 +1,5 @@
 """Checks where Clawd may go, on a hidden test copy: inside the Claude window
-normally, and anywhere on the screen with "on top of every window" on; a drop
+normally, and anywhere on the screen with "Always on top" on; a drop
 in that mode is remembered in screen pixels, and switching the mode keeps him
 where he is. Clawd's saved spot is backed up and put back.
 Run: python anywhere_test.py"""

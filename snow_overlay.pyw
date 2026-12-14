@@ -1,8 +1,8 @@
 """Snow over the Claude desktop app.
 
 Softly falling snow over the Claude app's window, shown only while Claude is
-the window in front (or, with "always" on, over the whole screen whatever is
-in front). The program draws each kind of flake once, then hands
+the window in front (or, with "Always on top" on, over the whole screen
+whatever is in front). The program draws each kind of flake once, then hands
 Windows' own screen compositor (DirectComposition) a description of every
 flake's endless fall: where it starts, how fast it falls, how it sways, how a
 crystal turns. Windows plays that loop on the graphics chip by itself, so this
@@ -63,12 +63,12 @@ DEFAULTS = {
         "size": 100,         # percent
         "crystals": True,    # some big flakes are turning six-armed crystals
         "reading_area": "faint",  # the middle of the window: "same", "faint" or "clear"
-        "always": False,     # keep snowing over the whole screen when Claude is not the window in front
+        "always": False,     # "Always on top": snow over the whole screen when Claude is not in front
     },
     "clawd": {
         "scene": "auto",     # "auto" = a bit of everything, or one scene kept on a loop
         "change_every": 30,  # seconds, in "auto": how long he keeps one activity
-        "always": False,     # stay on top of every window, and go anywhere on the screen
+        "always": False,     # "Always on top": over every window, and anywhere on the screen
     },
 }
 READING_AREA = (0.28, 0.78)   # share of the window's width where the chat column usually sits
@@ -217,7 +217,7 @@ def window_rect(hwnd):
 
 
 def screen_area(hwnd):
-    """The screen a window is on, without the taskbar: where "snow everywhere" falls."""
+    """The screen a window is on, without the taskbar: where the snow falls when always on top."""
     info = MONITORINFO()
     info.cbSize = ctypes.sizeof(info)
     u32.GetMonitorInfoW(u32.MonitorFromWindow(hwnd, 2), ctypes.byref(info))  # MONITOR_DEFAULTTONEAREST
