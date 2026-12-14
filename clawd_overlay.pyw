@@ -2,8 +2,10 @@
 
 A little pixel Clawd in a see-through window of his own over the Claude app's
 window. He starts in the top right, you can drag him anywhere over the Claude
-window, a click pets him, and a right-click opens his menu: pick what he does,
-turn the snow on or off, or open the settings panel.
+window, and a right-click opens his menu: pick what he does, turn the snow on
+or off, or open the settings panel. Picking him up and clicking him each get a
+reaction matched to what he was doing (picked_up() and petted()), after which
+he goes back to it.
 
 What he does:
   - "Surprise me" (the default): a bit of everything. While Claude Code is
@@ -104,6 +106,7 @@ BLANKET = "#b8343f"
 BLANKET_DARK = "#8f2731"
 BLANKET_LINE = "#efe9df"
 BLANKET_FOLD = "#d0505a"
+TARTAN = "#e3b85e"
 COCOA = "#6b3e26"
 MARSH = "#fff7ef"
 MUG_CREAM = "#f1e8da"
@@ -166,12 +169,20 @@ def mix(n):
     return n ^ (n >> 16)
 
 
-def begin(act, working, ticks=None):
+def begin(act, working, ticks=None, origin=None):
     low, high = LENGTH[act]
     length = random.randint(low, high)
     if ticks and act not in ONCE:
         length = max(ticks, low) if act in HOLD else ticks
-    return {"act": act, "at": 0, "len": length, "working": working, "seed": random.randint(0, 9999)}
+    return {"act": act, "at": 0, "len": length, "working": working, "seed": random.randint(0, 9999), "from": origin}
+
+
+def origin_of(state):
+    """The scene he was in: kept through a pickup, a landing and a pet, so each
+    of those can match it."""
+    if state["act"] in ("pet", "dangle", "land"):
+        return state.get("from") or "look"
+    return state["act"]
 
 
 def pick_idle(previous):
@@ -188,11 +199,15 @@ def pick_idle(previous):
 def advance(state, working, dragging, mode="auto", change_ticks=None):
     nxt = dict(state, at=state["at"] + 1)
     if dragging:
-        return nxt if nxt["act"] == "dangle" else begin("dangle", working)
+        return nxt if nxt["act"] == "dangle" else begin("dangle", working, origin=origin_of(state))
     if nxt["act"] == "dangle":
-        return begin("land", working)
+        return begin("land", working, origin=origin_of(state))
     if nxt["act"] in ("pet", "land") and nxt["at"] < nxt["len"]:
         return nxt
+    if mode == "auto" and nxt["act"] in ("pet", "land") and not working:
+        back = origin_of(state)
+        if back in dict(IDLE):
+            return begin(back, working, change_ticks)
     if mode != "auto":
         if nxt["act"] != mode:
             return begin(mode, working)
@@ -284,6 +299,10 @@ def draw_clawd(rects, p):
         eye(e2 + 0.75, ey - 0.25, 0.75, 0.45); eye(e2, ey + 0.25, 0.75, 0.45); eye(e2 + 0.75, ey + 0.75, 0.75, 0.45)
     elif eyes == "wide":
         eye(e1 - 0.25, ey - 0.25, 1.5, 1.5); eye(e2 - 0.25, ey - 0.25, 1.5, 1.5)
+    elif eyes == "wink":
+        eye(e1 - 0.5, ey + 0.55, 2, 0.4); eye(e2, ey + 0.2, 1, 0.8)
+    elif eyes == "sleepy":
+        eye(e1, ey + 0.45, 1, 0.55); eye(e2, ey + 0.45, 1, 0.55)
     elif eyes == "big":
         for ex in (e1, e2):
             eye(ex - 0.4, ey - 0.5, 1.8, 1.6)
@@ -374,15 +393,30 @@ def draw_fireplace(rects, t):
         rects.append((26.5 + mix(t // 4) % 5, 4.7 - (t % 4) * 0.2, 0.3, 0.2, FLAME_YELLOW))
 
 
-def draw_blanket(front, x, y, breathe):
-    top = y + 2.25 - (0.15 if breathe else 0)
-    bottom = y + 5.0
-    front.append((x + 1.5, top, 15, bottom - top, BLANKET))
-    for sx in (x + 4.5, x + 8.5, x + 12.5):
-        front.append((sx, top, 0.7, bottom - top, BLANKET_DARK))
-    for sy in (top + 0.95, top + 2.15):
-        front.append((x + 1.5, sy, 15, 0.18, BLANKET_LINE))
-    front.append((x + 1.5, top, 15, 0.35, BLANKET_FOLD))
+def draw_blanket(front, x, y, breathe=False, swing=0):
+    """A red plaid blanket wrapped round him like a hood, his face peeking out,
+    his paws holding it shut at the front, a fringe along the hem."""
+    lift = 0.15 if breathe else 0.0
+    hood = y - 0.85 - lift
+    front += [(x + 3.6, hood, 10.8, 0.5, BLANKET), (x + 2.4, hood + 0.4, 13.2, 0.85, BLANKET),
+              (x + 1.6, hood + 1.1, 2.3, 2.4, BLANKET), (x + 14.1, hood + 1.1, 2.3, 2.4, BLANKET),
+              (x + 3.6, hood, 10.8, 0.18, BLANKET_FOLD), (x + 3.9, y + 0.3 - lift, 10.2, 0.16, BLANKET_DARK)]
+    for top, bottom, inset in ((y + 2.15 - lift, y + 3.05, 1.4), (y + 3.0, y + 4.0, 0.9), (y + 3.95, y + 5.0, 0.4)):
+        front.append((x + inset, top, 18 - 2 * inset, bottom - top, BLANKET))
+    for gx in (x + 2.8, x + 5.6, x + 12.4, x + 15.2):
+        front.append((gx, y + 2.3 - lift, 0.3, 2.45 + lift, BLANKET_DARK))
+    for gy in (y + 2.9, y + 3.9):
+        front.append((x + 1.0, gy, 16, 0.14, BLANKET_DARK))
+    for gx in (x + 4.2, x + 13.8):
+        front.append((gx, y + 2.3 - lift, 0.18, 2.45 + lift, TARTAN))
+    front.append((x + 0.9, y + 3.42, 16.2, 0.1, TARTAN))
+    front += [(x + 4.6, hood + 0.55, 0.18, 0.7, TARTAN), (x + 13.2, hood + 0.55, 0.18, 0.7, TARTAN)]
+    for k, edge in enumerate((y + 2.2, y + 3.0, y + 3.8)):
+        front.append((x + 9.0 + k * 0.35, edge, 0.35, 0.85, BLANKET_FOLD))
+    front += [(x + 7.7, y + 2.35 - lift, 0.9, 0.55, BODY), (x + 9.8, y + 2.35 - lift, 0.9, 0.55, BODY),
+              (x + 0.4, y + 4.8, 17.2, 0.22, BLANKET_LINE)]
+    for k in range(14):
+        front.append((x + 0.8 + k * 1.2 + swing * (0.25 if k % 2 else 0.15), y + 5.02, 0.32, 0.4 if k % 2 else 0.3, BLANKET_LINE))
 
 
 def draw_cocoa(front, mx, my, t, steaming):
@@ -404,14 +438,14 @@ def wire_y(x):
     return 0.3 + 1.3 * 4 * k * (1 - k)
 
 
-def draw_lights(rects, glyphs, t):
+def draw_lights(rects, glyphs, t, flash=None):
     for step in range(80):
         x = step * 0.5
         rects.append((x, wire_y(x + 0.25), 0.5, 0.2, WIRE))
     for i in range(15):
         bx = 1.5 + 2.6 * i
         by = wire_y(bx + 0.4) + 0.15
-        rects += [(bx + 0.1, by, 0.6, 0.3, SOCKET), (bx, by + 0.3, 0.8, 0.8, LIGHTS[(i + t // 5) % len(LIGHTS)])]
+        rects += [(bx + 0.1, by, 0.6, 0.3, SOCKET), (bx, by + 0.3, 0.8, 0.8, flash or LIGHTS[(i + t // 5) % len(LIGHTS)])]
         if (i * 5 + t // 3) % 9 == 0:
             rects.append((bx + 0.15, by + 0.4, 0.3, 0.25, "#ffffff"))
     which = (t // 4) % 15
@@ -419,10 +453,10 @@ def draw_lights(rects, glyphs, t):
         glyphs.append((1.5 + 2.6 * which + 0.9, wire_y(1.5 + 2.6 * which) + 0.6, "✦", LIGHTS[(which + t // 5) % len(LIGHTS)]))
 
 
-def draw_bed(rects, front, breathe):
+def draw_bed(rects, front, breathe, snug=False):
     rects += [(1.2, 1.8, 1.6, 7.2, WOOD), (1.0, 1.4, 2.0, 0.5, WOOD_TOP), (31, 4.6, 1.6, 4.4, WOOD),
               (30.8, 4.2, 2.0, 0.5, WOOD_TOP), (3.4, 2.9, 6.0, 2.2, PILLOW), (3.4, 4.8, 6.0, 0.3, PILLOW_SHADE)]
-    top = 5.45 - (0.2 if breathe else 0)
+    top = 5.45 - (0.2 if breathe else 0) - (0.3 if snug else 0)
     front += [(2.8, 6.6, 28.2, 0.9, MATTRESS), (2.8, 7.5, 28.2, 0.8, WOOD), (3.2, 8.3, 0.8, 0.7, WOOD),
               (29.8, 8.3, 0.8, 0.7, WOOD), (5.4, top, 25.6, 6.9 - top, QUILT_A)]
     patch = 5.4
@@ -430,6 +464,226 @@ def draw_bed(rects, front, breathe):
         front.append((patch, top + 0.4, 1.6, 6.9 - top - 0.4, QUILT_B))
         patch += 3.2
     front.append((5.4, top, 25.6, 0.4, SHEET))
+
+
+def float_hearts(glyphs, t, spots, start=0):
+    for i, (hx, hy) in enumerate(spots):
+        phase = t - start - i * 5
+        if 0 <= phase < 16:
+            glyphs.append((hx, hy - phase / 5, "♥", HEART))
+
+
+def picked_up(origin, t, p, front, glyphs):
+    """Dangling from the pointer, matched to the scene he was lifted out of."""
+    x, y = p["x"], p["y"]
+    p.update(left="up", right="up", eyes="squint", legs="dangleA" if (t // 2) % 2 else "dangleB")
+    slow_legs = "dangleA" if (t // 6) % 2 else "dangleB"
+    if origin == "fireplace":
+        p.update(x=x + ((0.25 if t % 2 else -0.25) if t < 10 else 0), left="none", right="none",
+                 eyes="wide" if t < 6 else "closed")
+        draw_blanket(front, p["x"], y, swing=1 if (t // 3) % 2 else -1)
+        glyphs.append((x + 17.5, 0.6, "brr!", ICE))
+    elif origin == "cocoa_sip":
+        p.update(left="side", right="hold", eyes="closed", legs=slow_legs, hat=True)
+        draw_cocoa(front, x + 17.0, y + 0.5, t, False)
+        for i in range(2):
+            phase = (t + i * 6) % 12
+            front.append((x + 17.6 + i * 1.6, y + 3.1 + phase * 0.35, 0.4, 0.35, COCOA))
+        glyphs.append((x + 22.5, 0.4, "slurp", COCOA))
+    elif origin == "cocoa_hold":
+        p.update(eyes="up", hat=True)
+        draw_cocoa(front, x + 7.2 + (0.3 if (t // 3) % 2 else -0.3), y - 2.65, t, True)
+        glyphs.append((x + 17.5, 1.0, "my cocoa!", HAT))
+    elif origin == "coffee":
+        p.update(left="side", right="hold")
+        mx, my = x + 17.5, y + 1.25
+        front += [(mx, my, 3, 2.25, MUG), (mx, my, 3, 0.55, COFFEE), (mx + 3, my + 0.5, 0.75, 1, MUG)]
+        for i in range(2):
+            phase = (t + i * 5) % 10
+            front.append((mx + 0.4 + i * 1.4, my + 2.4 + phase * 0.35, 0.4, 0.35, COFFEE))
+        glyphs.append((x + 22, 0.3, "careful!", BODY))
+    elif origin == "lights":
+        p.update(right="out", eyes="big", glint=LIGHTS[t % len(LIGHTS)])
+        sway = 0.4 if (t // 3) % 2 else -0.4
+        for k in range(7):
+            wx, wy = x + 18 + k * 0.5 + sway * k / 6, y + 1.6 + k * 0.6
+            front.append((wx, wy, 0.5, 0.2, WIRE))
+            if k % 2:
+                front += [(wx, wy + 0.2, 0.6, 0.25, SOCKET), (wx - 0.1, wy + 0.45, 0.8, 0.75, LIGHTS[(k + t) % len(LIGHTS)])]
+        glyphs.append((x + 22.5, 0.4, "ooh!", GOLD))
+    elif origin == "bed":
+        p.update(eyes="closed", hat="night", left="none", right="none", legs=slow_legs)
+        front += [(x + 2.4, y + 1.9, 13.2, 2.0, PILLOW), (x + 2.4, y + 3.6, 13.2, 0.3, PILLOW_SHADE),
+                  (x + 1.8, y + 2.4, 1.0, 0.7, BODY), (x + 15.2, y + 2.4, 1.0, 0.7, BODY)]
+        for i in range(3):
+            phase = (t + i * 14) % 42
+            if phase < 30:
+                glyphs.append((x + 17 + phase / 8, 2.4 - phase / 12, "z" if phase < 15 else "Z", ZZZ))
+    elif origin == "sleep":
+        p.update(eyes="sleepy" if (t // 8) % 2 else "closed", hat=True, left="down", right="down", legs=slow_legs)
+        glyphs.append((x + 17, 0.8, "huh?", ZZZ))
+    elif origin in ("type", "celebrate"):
+        p.update(left="none", right="none", eyes="wide")
+        front += [(x + 3.5, y + 2.0, 11, 1.5, FRAME), (x + 3.5, y + 3.3, 11, 0.35, STEEL),
+                  (x + 8.4, y + 2.45, 1.2, 0.55, CODE[1]), (x + 2.8, y + 2.3, 1.0, 0.7, BODY), (x + 14.2, y + 2.3, 1.0, 0.7, BODY)]
+        glyphs.append((x + 17.5, 0.6, "brb!", CODE[0]))
+        if t % 16 < 10:
+            glyphs.append((x + 20 + (t // 16) % 3, 2.2 - (t % 16) * 0.13, CODE_CHARS[(t // 16) % len(CODE_CHARS)], CODE[2]))
+    elif origin == "tree":
+        p.update(left="side", right="up", hat=True)
+        front.append((x + 14.9, y - 1.6, 1.2, 0.9, GOLD))
+        if t % 6 < 3:
+            glyphs.append((x + 16.4, 0.2, "✦", GOLD))
+        glyphs.append((x + 19, 1.2, "the star!", GOLD))
+    elif origin == "snowman":
+        p.update(left="out", right="out", eyes="wide", hat=True)
+        ball(front, x - 0.7, y + 0.9, 1.6, 1.1)
+        ball(front, x + 17.1, y + 0.9, 1.6, 1.1)
+        glyphs.append((x + 19.5, 0.3, "eep!", ICE))
+    elif origin == "catch":
+        p.update(left="out", right="out", eyes="up", hat=True)
+        front.append((x + 8.75 + (0.25 if (t // 4) % 2 else -0.25), y - 2.9, 0.75, 0.6, ICE))
+        glyphs.append((x + 17.5, 0.6, "whoa!", ICE))
+    elif origin == "read":
+        p.update(eyes="up")
+        front += [(x + 2, y - 1.3, 14, 0.55, BOOK), (x + 3, y - 1.6, 5.6, 0.45, PAGE),
+                  (x + 9.4, y - 1.6, 5.6, 0.45, PAGE_2), (x + 8.6, y - 1.6, 0.8, 0.85, BOOK)]
+        glyphs.append((x + 17.5, 0.6, "hey!", BOOK))
+    elif origin == "dance":
+        p.update(legs="dangleA" if t % 2 else "dangleB", left="up" if (t // 2) % 2 else "out",
+                 right="out" if (t // 2) % 2 else "up", eyes="happy")
+        for i in range(2):
+            phase = (t + i * 7) % 14
+            glyphs.append((x + 18 + i * 3, 2.5 - phase / 7, "♫" if i else "♪", NOTE))
+        glyphs.append((x + 17.5, 0.2, "wheee", NOTE))
+    elif origin == "wave":
+        p.update(left="up" if (t // 2) % 2 else "out", right="side", eyes="happy")
+        glyphs.append((x + 17, 0.5, "bye!", BODY))
+    elif origin == "hop":
+        p.update(legs="tuck", squish=(t // 3) % 2 == 1, eyes="happy")
+        glyphs.append((x + 17, 0.5, "boing!", BODY))
+    elif origin == "think":
+        p.update(eyes="up", left="side", right="up")
+        glyphs.append((x + 16, 0.5, "hmm?", ZZZ))
+    elif origin == "walk":
+        p.update(legs="stepA" if t % 2 else "stepB", eyes="left" if (t // 4) % 2 else "right", left="side", right="side")
+        glyphs.append((x + 17, 0.5, "...?", BODY))
+    elif origin == "yawn":
+        p.update(eyes="closed", mouth=True, legs=slow_legs)
+        glyphs.append((x + 17, 0.8, "yawn~", ZZZ))
+    else:
+        glyphs.append((x + 17, 0.5, "!" if t < 8 else "wee!", BODY))
+
+
+def petted(origin, t, st, p, rects, front, glyphs):
+    """What a click on him does, matched to the scene he is in."""
+    x, y = p["x"], p["y"]
+    hop = [0, -0.75, -1.5, -1.5, -0.75, 0]
+    lift = hop[t] if t < len(hop) else 0
+    if origin == "fireplace":
+        p.update(x=x + 2, legs="tuck", left="none", right="none", eyes="happy")
+        draw_fireplace(rects, t * 2)
+        draw_blanket(front, p["x"], y + 0.6, breathe=t % 4 < 2)
+        float_hearts(glyphs, t, [(x + 8, 2.3), (x + 11, 2.1), (x + 14, 2.3)])
+    elif origin == "cocoa_sip":
+        sipping = t < 14
+        p.update(hat=True, right="hold", eyes="closed" if sipping else "happy")
+        draw_cocoa(front, x + 17.0, y + 1.25 - (0.75 if sipping else 0), t, not sipping)
+        if not sipping:
+            front.append((x + 7.2, y + 2.15, 3.6, 0.3, COCOA))
+            glyphs.append((x + 22, 0.5, "mmm", COCOA))
+        float_hearts(glyphs, t, [(x + 24, 2.6)], start=12)
+    elif origin == "cocoa_hold":
+        mx, my = x + 17.5, y + 1.25
+        p.update(hat=True, right="hold", eyes="up" if t < 11 else "happy")
+        draw_cocoa(front, mx, my, t, True)
+        arc = [0, -0.8, -1.5, -2.0, -2.3, -2.4, -2.3, -2.0, -1.5, -0.8, 0]
+        if t < len(arc):
+            front.append((mx + 1.3, my - 0.35 + arc[t], 0.8, 0.4, MARSH))
+        float_hearts(glyphs, t, [(x + 23, 2.2), (x + 16, 0.8)], start=10)
+    elif origin == "coffee":
+        mx, my = x + 17.5, y + 1.25
+        p.update(right="hold", eyes="happy")
+        front += [(mx, my, 3, 2.25, MUG), (mx, my, 3, 0.55, COFFEE), (mx + 3, my + 0.5, 0.75, 1, MUG)]
+        if t < 22:
+            glyphs.append((mx + 0.6, my - 1.6 - t * 0.07, "♥", STEAM))
+    elif origin == "lights":
+        colour = LIGHTS[(t // 2) % len(LIGHTS)]
+        p.update(x=x + 10, eyes="big", glint=colour, mouth_o=True, y=y + lift)
+        draw_lights(rects, glyphs, t, flash=colour)
+        for i, (sx, sy) in enumerate([(x + 9.5, 1.8), (x + 27.5, 2.0), (x + 18.5, 0.9)]):
+            if (t + i * 3) % 8 < 4:
+                glyphs.append((sx, sy, "✦", colour))
+    elif origin == "bed":
+        p.update(x=x + 2, y=y - 0.4, eyes="wink" if 4 <= t < 16 else "closed", hat="night",
+                 left="none", right="none", legs="tuck")
+        draw_bed(rects, front, False, snug=True)
+        if 6 <= t < 24:
+            glyphs.append((x + 19, 2.4 - (t - 6) / 9, "♥", HEART))
+    elif origin == "sleep":
+        p.update(eyes="sleepy" if 4 <= t < 14 else "closed", hat=True, legs="tuck", squish=t in (2, 3, 16, 17))
+        glyphs.append((x + 17, 2.2, "mm…" if t < 16 else "z", ZZZ))
+        float_hearts(glyphs, t, [(x + 19, 2.0)], start=6)
+    elif origin in ("type", "celebrate"):
+        draw_laptop(rects, glyphs, 0, st["seed"], False)
+        rects += [(21.75, 2.6, 6.5, 3.05, SCREEN), (23.2, 3.1, 1.3, 0.6, HEART), (25.0, 3.1, 1.3, 0.6, HEART),
+                  (23.2, 3.6, 3.1, 0.6, HEART), (23.8, 4.15, 1.9, 0.5, HEART), (24.4, 4.6, 0.7, 0.4, HEART)]
+        p.update(y=y + lift, eyes="happy")
+        glyphs.append((x + 29, 0, "✓", DONE))
+    elif origin == "tree":
+        draw_tree(rects, glyphs, len(ORNAMENT_SPOTS), True, t)
+        for i, (ox, oy) in enumerate(ORNAMENT_SPOTS):
+            rects.append((ox, oy, 0.75, 0.6, ORNAMENTS[(i + t // 2) % len(ORNAMENTS)]))
+        for i, (sx, sy) in enumerate([(24.5, 2.5), (31.5, 4.0), (26.0, 5.5)]):
+            if (t + i * 2) % 6 < 3:
+                glyphs.append((sx, sy, "✦", GOLD))
+        p.update(hat=True, y=y + lift, left="up", right="up", eyes="happy")
+    elif origin == "snowman":
+        draw_snowman(rects, 4)
+        p.update(hat=True, right="out" if (t // 3) % 2 else "side", eyes="happy")
+        float_hearts(glyphs, t, [(27.5, 3.4), (23.5, 1.6)], start=2)
+    elif origin == "catch":
+        p.update(hat=True, eyes="happy", squish=t in (3, 4, 12, 13))
+        front.append((x + 8.75, y - 2.9, 0.75, 0.6, ICE))
+        if t % 6 < 3:
+            glyphs.append((x + 10, 0, "✦", ICE))
+        float_hearts(glyphs, t, [(x + 17, 2.6)], start=4)
+    elif origin == "read":
+        p.update(eyes="happy", left="down", right="down")
+        front += [(x + 5, y + 2.4, 8, 1.9, BOOK), (x + 5.4, y + 2.75, 7.2, 0.25, PAGE)]
+        float_hearts(glyphs, t, [(x + 6, 2.0), (x + 12, 1.8)], start=2)
+    elif origin == "dance":
+        p.update(eyes=["right", "open", "left", "open"][(t // 2) % 4] if t < 14 else "happy",
+                 x=x + [0, 0.5, 0, -0.5][(t // 2) % 4], legs="stepA" if t % 2 else "stepB", left="up", right="up")
+        for i in range(3):
+            phase = (t + i * 5) % 15
+            glyphs.append((x + 17 + i * 2, 2.5 - phase / 7, "♪♫♪"[i], NOTE))
+        float_hearts(glyphs, t, [(x + 8, 0.6)], start=10)
+    elif origin == "wave":
+        p.update(left="up" if (t // 2) % 2 else "out", right="out" if (t // 2) % 2 else "up", eyes="happy")
+        glyphs.append((x + 15.5, 0.5, "hi!!", BODY))
+        float_hearts(glyphs, t, [(x + 20, 2.4)], start=6)
+    elif origin == "hop":
+        bounce = [0, -1, -2, -2.5, -2, -1, 0, 0, -0.75, -1.25, -0.75, 0]
+        k = t % len(bounce)
+        p.update(y=y + bounce[k], squish=k in (0, 6), eyes="happy", left="up" if bounce[k] < 0 else "side",
+                 right="up" if bounce[k] < 0 else "side")
+        float_hearts(glyphs, t, [(x + 17, 2.6)], start=4)
+    elif origin == "think":
+        p.update(eyes="wide" if t >= 6 else "up", right="up" if t >= 6 else "side")
+        glyphs.append((x + 16, 0.5, "!" if t >= 6 else "?", GOLD if t >= 6 else ZZZ))
+        if t >= 6 and t % 4 < 2:
+            glyphs.append((x + 18, 0.2, "✦", GOLD))
+    elif origin == "walk":
+        p.update(eyes="open" if t < 6 else "happy", left="out" if (t // 3) % 2 else "up", legs="stand")
+        glyphs.append((x + 16, 0.6, "oh, hi!", BODY))
+    elif origin == "yawn":
+        p.update(mouth=t < 10, eyes="closed" if t < 10 else "happy", left="up" if t < 10 else "side",
+                 right="up" if t < 10 else "side")
+        float_hearts(glyphs, t, [(x + 17, 2.4)], start=10)
+    else:
+        p.update(y=y + lift, eyes="happy")
+        float_hearts(glyphs, t, [(x + 17, 3), (x, 3), (x + 19, 3)])
 
 
 def scene(st):
@@ -540,15 +794,9 @@ def scene(st):
                 glyphs.append((gx, gy, "✦", GOLD))
         glyphs.append((CX + 29, 0, "✓", DONE))
     elif act == "pet":
-        arc = [0, -0.75, -1.5, -1.5, -0.75, 0]
-        p.update(y=CY + (arc[t] if t < len(arc) else 0), eyes="happy")
-        for i, hx in enumerate((17, 0, 19)):
-            phase = t - i * 5
-            if 0 <= phase < 16:
-                glyphs.append((CX + hx, 3 - phase / 5, "♥", HEART))
+        petted(st.get("from") or "look", t, st, p, rects, front, glyphs)
     elif act == "dangle":
-        p.update(left="up", right="up", eyes="squint", legs="dangleA" if (t // 2) % 2 else "dangleB")
-        glyphs.append((CX + 17, 0.5, "!" if t < 8 else "wee!", BODY))
+        picked_up(st.get("from") or "look", t, p, front, glyphs)
     elif act == "land":
         if t < 4:
             p.update(squish=True, legs="tuck")
@@ -561,6 +809,8 @@ def scene(st):
                  blink=t in (20, 21))
         draw_fireplace(rects, raw)
         draw_blanket(front, p["x"], CY + 0.6, (raw // 12) % 2 == 1)
+        if 30 <= t < 46 and mix(raw // 48) % 2 == 0:  # some of his happy moments, not all
+            float_hearts(glyphs, t, [(p["x"] + 8, 2.3), (p["x"] + 11, 2.1)], start=30)
     elif act in ("cocoa_hold", "cocoa_sip"):
         lift, sipping = 0.0, False
         if act == "cocoa_sip":
@@ -824,7 +1074,7 @@ class Clawd:
             self.save_spot()
             self.place()
         else:
-            self.state = begin("pet", self.working)
+            self.state = begin("pet", self.working, origin=origin_of(self.state))
 
     # -- his menu --
 

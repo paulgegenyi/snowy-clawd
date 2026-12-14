@@ -75,9 +75,13 @@ Under **More activities**: building a snowman, catching a snowflake, drinking co
 
 | Do this | What happens |
 |---|---|
-| **Drag** him | He dangles ("wee!"), lands with a little dizzy wobble, and remembers the new spot |
-| **Click** him | Hearts and a happy hop |
+| **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. With hot chocolate he holds the mug up high ("my cocoa!"). In bed he keeps sleeping, hugging his pillow. Then he lands, goes back to what he was doing, and remembers the new spot |
+| **Click** him | Each scene has its own reaction: hearts over his blanket by the fire, a marshmallow popping out of his mug, every Christmas light flashing at once, one sleepy eye opening in bed, a heart on his laptop screen… |
 | **Right-click** him | His menu: pick a scene, turn the snow on or off, open the settings, put him back in the top-right corner, or hide him |
+
+<p align="center">
+  <img src="docs/images/reactions.png" alt="Clawd picked up and clicked in six scenes: fireplace, hot chocolate, Christmas lights, bed, laptop and tree" width="640">
+</p>
 
 <p align="center">
   <img src="docs/images/menu.png" alt="Clawd's right-click menu" width="280">
@@ -157,7 +161,8 @@ The `checks/` folder has the scripts used to test this. They need [Pillow](https
 - `compositor_test.py` shows a test copy of the snow and measures its processor use.
 - `clawd_preview.py` renders every scene to a contact sheet and GIFs (the pictures above come from it).
 - `snow_preview.py` renders the snow GIF, and `make_icon.py` renders the plugin icon.
-- `clawd_menu_test.py` and `logic_test.py` check the menu, the scene timing and live settings.
+- `reactions_preview.py` renders every scene's pickup and click reaction.
+- `clawd_menu_test.py`, `logic_test.py` and `reaction_logic_test.py` check the menu, the scene timing, live settings, and that a pickup or click returns him to his scene.
 - `snow_measure.py` and `zorder_check.py` check processor use, click-through and stacking.
 
 The plugin itself is `hooks/register.ts`: it runs `snowy.py session-start` when a session starts and answers `/snowy`. All of Clawd's scenes are plain lists of coloured rectangles in `clawd_overlay.pyw` (`scene()`), so adding your own is mostly a matter of drawing with numbers.

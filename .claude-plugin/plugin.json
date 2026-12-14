@@ -1,6 +1,6 @@
 {
   "name": "snowy-clawd",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Calm snow and a cozy pixel Clawd over the Claude desktop app on Windows. Starts with Claude Code; type /snowy for the settings. Unofficial fan project.",
   "author": { "name": "paulgegenyi" },
   "homepage": "https://github.com/paulgegenyi/snowy-clawd",
