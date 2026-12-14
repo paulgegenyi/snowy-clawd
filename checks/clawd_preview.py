@@ -52,7 +52,7 @@ for n, (act, at) in enumerate(rows):
 sheet.save(os.path.join(OUT, "clawd_sheet.png"))
 
 for act, length in (("fireplace", 48), ("cocoa_sip", 70), ("cocoa_hold", 40), ("lights", 60), ("bed", 84),
-                    ("type", 80), ("tree", 120), ("dance", 24)):
+                    ("type", 80), ("tree", 120), ("dance", 24), ("read", 60)):
     frames = [frame(act, at, DARK, working=act == "type") for at in range(length)]
     frames[0].save(os.path.join(OUT, f"clawd_{act}.gif"), save_all=True, append_images=frames[1:],
                    duration=co.TICK_MS, loop=0, optimize=True)

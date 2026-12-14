@@ -2,8 +2,11 @@
 
 A little pixel Clawd in a see-through window of his own over the Claude app's
 window. He starts in the top right, you can drag him anywhere over the Claude
-window, and a right-click opens his menu: pick what he does, turn the snow on
-or off, or open the settings panel. Picking him up and clicking him each get a
+window, and a right-click opens his menu: pick what he does from the groups
+(Cozy, Cute, Funny, Winter fun, Working; hovering a scene plays a preview of
+it beside the menu), turn the snow on or off, or open the settings panel.
+Scenes beyond the built-in ones live as plug-in modules in the clawd_scenes
+folder (see its README.md); the shared colours and helpers are in clawd_kit.py. Picking him up and clicking him each get a
 reaction matched to what he was doing (picked_up() and petted()), after which
 he goes back to it.
 
@@ -36,6 +39,7 @@ import ctypes
 import ctypes.wintypes as wt
 import importlib.util
 import json
+import math
 import os
 import random
 import subprocess
@@ -62,92 +66,30 @@ WS_EX_NOACTIVATE = 0x08000000
 GA_ROOT = 2
 CREATE_NO_WINDOW = 0x08000000
 
+sys.path.insert(0, HERE)
+from clawd_kit import *  # noqa: E402,F403  the room, the colours and the small drawing helpers
+import clawd_scenes  # noqa: E402  the scene modules in the clawd_scenes folder
+
 KEY = "#0a0b0c"
-TICK_MS = 110
-ROOM_U = (40, 9)          # his room, in his pixels (u)
-CX, CY = 1, 3             # his own top-left in the room, in u
 WORKING_SECONDS = 20      # a conversation file written this recently means Claude is working
+BODY_SHADE = "#b8603f"
+SCREEN_GLOW = "#9fc3e8"
+LID_SHINE = "#e3e7ec"
+KEY_EDGE = "#7d838c"
+LEATHER = "#7a3b2e"
+LEATHER_DARK = "#5c2a20"
+GUTTER = "#d8cdb8"
 
-BODY = "#d97757"
-EYE = "#1f1e1d"
-HAT = "#c8414b"
-CUFF = "#9e2f38"
-POM = "#efe9df"
-STEEL = "#c9ced6"
-FRAME = "#4a505a"
-SCREEN = "#1b2230"
-WOOD = "#8b5a3c"
-WOOD_TOP = "#a9714e"
-MUG = "#c8414b"
-COFFEE = "#5a3420"
-STEAM = "#b9c3cf"
-BOOK = "#3b6ea8"
-PAGE = "#f6f1e6"
-PAGE_2 = "#fffaf0"
-SNOW = "#f5f8fc"
-SNOW_EDGE = "#9fb0c4"
-CARROT = "#f08a24"
-PINE = "#2f8f4e"
-PINE_DARK = "#226b3a"
-TRUNK = "#7a4a2a"
-GOLD = "#f2c94c"
-HEART = "#ff6b8b"
-ZZZ = "#8ab4f8"
-NOTE = "#b48cf2"
-DONE = "#5fb36b"
-ICE = "#8fc1ea"
-BRICK = "#a0503d"
-MORTAR = "#c7a089"
-SOOT = "#241816"
-FIREBACK = "#3a2219"
-HEARTH = "#6b6f78"
-LOG = "#5c3a22"
-LOG_LIGHT = "#7a4d2d"
-FLAME_RED = "#e8552d"
-FLAME_ORANGE = "#f59a23"
-FLAME_YELLOW = "#ffd54a"
-BLANKET = "#b8343f"
-BLANKET_DARK = "#8f2731"
-BLANKET_LINE = "#efe9df"
-BLANKET_FOLD = "#d0505a"
-TARTAN = "#e3b85e"
-COCOA = "#6b3e26"
-MARSH = "#fff7ef"
-MUG_CREAM = "#f1e8da"
-MUG_EDGE = "#b9a58e"
-WIRE = "#2d3b2d"
-SOCKET = "#5b616b"
-CAP = "#5470c6"
-CAP_CUFF = "#e9eefc"
-QUILT_A = "#5470c6"
-QUILT_B = "#7d97e0"
-SHEET = "#f3efe6"
-PILLOW = "#f3efe6"
-PILLOW_SHADE = "#d9d2c3"
-MATTRESS = "#e9e4da"
-CODE = ["#7ee787", "#79c0ff", "#f2cc60", "#ff9bce", "#d2a8ff"]
-CODE_CHARS = ["{", "}", ";", "<", ">", "/", "(", ")", "="]
-ORNAMENTS = ["#e5484d", "#f2c94c", "#5aa9ff", "#e5484d", "#f2c94c", "#5aa9ff", "#ff9bce"]
-ORNAMENT_SPOTS = [(26.5, 6), (30.5, 6.25), (28, 4.75), (29.75, 4.5), (27.5, 3.25), (29.5, 3.5), (28.75, 2)]
-LIGHTS = ["#ff5a5f", "#ffd54a", "#4cd964", "#5aa9ff", "#ff9bce"]
-
-# What the menu and the panel offer: the first six in the menu itself, the rest under "More".
-SCENES = [
-    ("auto", "Surprise me (a bit of everything)"),
-    ("fireplace", "By the fireplace, in a blanket"),
-    ("cocoa_sip", "Sipping hot chocolate"),
-    ("cocoa_hold", "Holding hot chocolate"),
-    ("lights", "Watching the Christmas lights"),
-    ("bed", "Asleep in bed"),
-    ("type", "Typing on his laptop"),
-    ("tree", "Decorating the tree"),
-    ("snowman", "Building a snowman"),
-    ("catch", "Catching a snowflake"),
-    ("coffee", "Drinking coffee"),
-    ("read", "Reading a book"),
-    ("dance", "Dancing"),
-    ("sleep", "Napping in his beanie"),
-    ("wave", "Waving"),
+# The scenes the menu and the panel offer, by group; the clawd_scenes folder adds more.
+GROUPS = [
+    ("Cozy", [("fireplace", "By the fireplace, in a blanket"), ("cocoa_sip", "Sipping hot chocolate"),
+              ("cocoa_hold", "Holding hot chocolate"), ("bed", "Asleep in bed"), ("read", "Reading a book"),
+              ("coffee", "Drinking coffee"), ("sleep", "Napping in his beanie")]),
+    ("Cute", [("lights", "Watching the Christmas lights"), ("catch", "Catching a snowflake"),
+              ("wave", "Waving"), ("dance", "Dancing")]),
+    ("Funny", []),
+    ("Winter fun", [("tree", "Decorating the tree"), ("snowman", "Building a snowman")]),
+    ("Working", [("type", "Typing on his laptop")]),
 ]
 IDLE = [
     ("wave", 1), ("sleep", 1), ("hop", 1), ("coffee", 1.2), ("read", 1.2), ("dance", 1.1),
@@ -164,13 +106,21 @@ LENGTH = {
 HOLD = {"snowman", "tree", "catch"}          # these build up, then keep the finished picture
 ONCE = {"look", "celebrate", "pet", "dangle"}  # these play once, never on a loop
 
-
-def mix(n):
-    n &= 0xFFFFFFFF
-    n = ((n ^ 0x9E3779B9) * 0x85EBCA6B) & 0xFFFFFFFF
-    n ^= n >> 13
-    n = (n * 0xC2B2AE35) & 0xFFFFFFFF
-    return n ^ (n >> 16)
+EXTRA = {}                                   # the plug-in scenes, by key
+for _scene in clawd_scenes.ALL:
+    EXTRA[_scene["key"]] = _scene
+    _group = next((items for name, items in GROUPS if name == _scene["group"]), None)
+    if _group is None:
+        GROUPS.append((_scene["group"], []))
+        _group = GROUPS[-1][1]
+    _group.append((_scene["key"], _scene["label"]))
+    LENGTH[_scene["key"]] = (_scene["cycle"], _scene["cycle"])
+    IDLE.append((_scene["key"], _scene.get("weight", 1.0)))
+    if _scene.get("hold"):
+        HOLD.add(_scene["key"])
+GROUPS = [(name, items) for name, items in GROUPS if items]
+SCENES = [("auto", "Surprise me (a bit of everything)")] + [item for _, items in GROUPS for item in items]
+GROUP_OF = {key: name for name, items in GROUPS for key, _ in items}
 
 
 def begin(act, working, ticks=None):
@@ -350,25 +300,76 @@ def draw_clawd(rects, p):
         push(x + 8, y - 2.25 + s, 2, 0.75, POM)
 
 
-def draw_laptop(rects, glyphs, t, seed, typing):
-    rects += [(20, 6.75, 10, 1.25, WOOD), (20, 6.75, 10, 0.4, WOOD_TOP), (19.5, 6.25, 11, 0.5, STEEL),
-              (21, 2, 8, 4.25, FRAME), (21.75, 2.6, 6.5, 3.05, SCREEN)]
-    line = t // 5 + seed
-    for row in range(4):
-        n = line + row
-        indent = (mix(n * 5) % 3) * 0.75
-        length = 1 + mix(n) % 4
-        if row == 3 and typing:
-            length = min(length, t % 5 + 1)
-        rects.append((22.25 + indent, 2.9 + row * 0.65, min(length, 5.5 - indent), 0.4, CODE[mix(n * 7) % len(CODE)]))
+def heart_shape(rects, cx, cy, size, colour):
+    """A pixel heart about 2.8 x size units wide, its top at cy."""
+    s = size
+    rects += [(cx - 1.4 * s, cy, 1.1 * s, 0.5 * s, colour), (cx + 0.3 * s, cy, 1.1 * s, 0.5 * s, colour),
+              (cx - 1.4 * s, cy + 0.45 * s, 2.8 * s, 0.55 * s, colour), (cx - 0.9 * s, cy + 0.95 * s, 1.8 * s, 0.45 * s, colour),
+              (cx - 0.35 * s, cy + 1.35 * s, 0.7 * s, 0.35 * s, colour)]
+
+
+def draw_lap_laptop(front, glyphs, x, y, t, seed, typing):
+    """His little silver laptop on his lap, seen from behind its lid (with a
+    heart sticker), both paws on the keys taking turns while he types, and the
+    screen's glow on his face."""
+    front += [(x + 5, y + 1.8, 8, 0.12, SCREEN_GLOW),
+              (x + 4.6, y + 1.95, 8.8, 2.35, STEEL), (x + 4.6, y + 1.95, 8.8, 0.14, LID_SHINE),
+              (x + 4.6, y + 1.95, 0.2, 2.35, STEEL_DARK), (x + 13.2, y + 1.95, 0.2, 2.35, STEEL_DARK),
+              (x + 4.2, y + 4.3, 9.6, 0.3, STEEL_DARK), (x + 4.2, y + 4.55, 9.6, 0.12, KEY_EDGE)]
+    heart_shape(front, x + 9.0, y + 2.75, 0.45, PINK)
+    left_up = typing and mix(t * 3 + seed) % 3 == 0
+    right_up = typing and not left_up and mix(t * 5 + seed + 1) % 2 == 0
+    for px, up in ((x + 4.4, left_up), (x + 12.4, right_up)):
+        py = y + 3.5 - (0.35 if up else 0)
+        front += [(px - 0.12, py - 0.06, 1.44, 0.78, BODY_SHADE), (px, py, 1.2, 0.62, BODY),
+                  (px + 0.38, py + 0.5, 0.1, 0.12, BODY_SHADE), (px + 0.76, py + 0.5, 0.1, 0.12, BODY_SHADE)]
     if typing:
         phase, which = t % 16, t // 16 + seed
         if phase < 10:
-            glyphs.append((22 + which % 5, 1.3 - phase * 0.13, CODE_CHARS[mix(which) % len(CODE_CHARS)], CODE[mix(which * 3) % len(CODE)]))
+            glyphs.append((x + 16 + which % 3, y + 0.8 - phase * 0.13, CODE_CHARS[mix(which) % len(CODE_CHARS)],
+                           CODE[mix(which * 3) % len(CODE)]))
 
 
-def ball(rects, x, y, w, h):
-    rects += [(x, y, w, h, SNOW_EDGE), (x + 0.4, y + 0.35, w - 0.8, h - 0.7, SNOW)]
+def draw_small_laptop(rects, x, y, screen="code", t=0, seed=0):
+    """A small open laptop facing you: screen on top (code, a heart or a green
+    tick), keyboard deck below. About 7.4 wide and 4 tall."""
+    rects += [(x, y, 6.4, 3.4, FRAME), (x + 0.35, y + 0.3, 5.7, 2.75, SCREEN), (x + 3.1, y + 0.1, 0.2, 0.1, KEY_EDGE),
+              (x - 0.5, y + 3.4, 7.4, 0.45, STEEL), (x - 0.5, y + 3.85, 7.4, 0.14, STEEL_DARK)]
+    for k in range(7):
+        rects.append((x - 0.1 + k * 1.0, y + 3.52, 0.6, 0.12, STEEL_DARK))
+    if screen == "code":
+        line = t // 5 + seed
+        for row in range(4):
+            n = line + row
+            indent = (mix(n * 5) % 3) * 0.6
+            rects.append((x + 0.75 + indent, y + 0.55 + row * 0.6, min(1 + mix(n) % 4, 4.6 - indent), 0.32,
+                          CODE[mix(n * 7) % len(CODE)]))
+    elif screen == "heart":
+        heart_shape(rects, x + 3.2, y + 0.75, 1.0, HEART)
+    elif screen == "check":
+        rects += [(x + 1.6, y + 1.5, 0.6, 0.45, DONE), (x + 2.2, y + 1.9, 0.6, 0.45, DONE), (x + 2.8, y + 1.45, 0.6, 0.5, DONE),
+                  (x + 3.4, y + 1.0, 0.6, 0.5, DONE), (x + 4.0, y + 0.6, 0.6, 0.45, DONE)]
+
+
+def draw_open_book(front, x, y, page, flip=None):
+    """An open book held up in both paws: leather cover, two pages of text and
+    a ribbon bookmark. `flip` from 0 to 11 turns the right page over to the left."""
+    front += [(x + 3.5, y + 2.05, 11, 2.75, LEATHER), (x + 3.5, y + 4.62, 11, 0.18, LEATHER_DARK),
+              (x + 3.9, y + 2.2, 5.0, 2.45, PAGE), (x + 9.1, y + 2.2, 5.0, 2.45, PAGE_2),
+              (x + 3.9, y + 4.5, 10.2, 0.15, PILLOW_SHADE), (x + 8.75, y + 2.2, 0.5, 2.45, GUTTER),
+              (x + 10.9, y + 4.65, 0.32, 0.7, HAT)]
+    for side, sx in ((0, x + 4.3), (1, x + 9.5)):
+        for row in range(5):
+            n = page * 11 + side * 5 + row
+            front.append((sx, y + 2.5 + row * 0.38, min(2.6 + (mix(n) % 15) / 10, 4.2), 0.09, INK))
+    if flip is not None:
+        turn = flip / 11
+        reach = 5.0 * math.cos(math.pi * turn)
+        curl = 0.45 * math.sin(math.pi * turn)
+        left, width = x + 9.0 + min(0.0, reach), max(0.3, abs(reach))
+        edge = left if reach < 0 else left + width - 0.2
+        front += [(left, y + 2.2 - curl, width, 2.45 + curl * 0.4, PAGE_2), (edge, y + 2.2 - curl, 0.2, 2.45 + curl * 0.4, PILLOW_SHADE)]
+    front += [(x + 3.0, y + 3.9, 1.0, 0.65, BODY), (x + 14.0, y + 3.9, 1.0, 0.65, BODY)]
 
 
 def draw_snowman(rects, stage):
@@ -499,13 +500,6 @@ def draw_bed(rects, front, breathe, snug=False, empty=False):
     front.append((5.4, top, 25.6, 0.4, SHEET))
 
 
-def float_hearts(glyphs, t, spots, start=0):
-    for i, (hx, hy) in enumerate(spots):
-        phase = t - start - i * 5
-        if 0 <= phase < 16:
-            glyphs.append((hx, hy - phase / 5, "♥", HEART))
-
-
 def tree_progress(t):
     return min(len(ORNAMENT_SPOTS), max(0, (t - 10) // 11)), t >= 92
 
@@ -522,7 +516,9 @@ def picked_up(base, t, p, rects, front, glyphs):
     x, y = p["x"], p["y"]
     p.update(left="up", right="up", eyes="squint", legs="dangleA" if (t // 2) % 2 else "dangleB")
     slow_legs = "dangleA" if (t // 6) % 2 else "dangleB"
-    if origin == "fireplace":
+    if origin in EXTRA:
+        EXTRA[origin]["lift"](t, bt, p, rects, front, glyphs)
+    elif origin == "fireplace":
         draw_fireplace(rects, live)
         p.update(x=x + 2 + ((0.25 if t % 2 else -0.25) if t < 10 else 0), left="none", right="none",
                  eyes="wide" if t < 6 else "closed")
@@ -571,8 +567,11 @@ def picked_up(base, t, p, rects, front, glyphs):
         p.update(eyes="sleepy" if (t // 8) % 2 else "closed", hat=True, left="down", right="down", legs=slow_legs)
         glyphs.append((x + 17, 0.8, "huh?", ZZZ))
     elif origin in ("type", "celebrate"):
-        draw_laptop(rects, glyphs, live, base["seed"], False)
-        p.update(left="up", right="out", eyes="wide")
+        p.update(left="none", right="none", eyes="wide")
+        front += [(x + 4.4, y + 2.3, 9.2, 0.55, STEEL), (x + 4.4, y + 2.3, 9.2, 0.1, LID_SHINE),
+                  (x + 4.4, y + 2.8, 9.2, 0.16, STEEL_DARK)]
+        heart_shape(front, x + 9.0, y + 2.4, 0.25, PINK)
+        front += [(x + 3.6, y + 2.25, 1.1, 0.65, BODY), (x + 13.3, y + 2.25, 1.1, 0.65, BODY)]
         glyphs.append((x + 15.5, 0.4, "brb!", CODE[0]))
     elif origin == "tree":
         ornaments, _ = tree_progress(bt)
@@ -594,9 +593,9 @@ def picked_up(base, t, p, rects, front, glyphs):
         glyphs.append((x + 17.5, 0.6, "whoa!", ICE))
     elif origin == "read":
         p.update(eyes="up")
-        front += [(x + 2, y - 1.3, 14, 0.55, BOOK), (x + 3, y - 1.6, 5.6, 0.45, PAGE),
-                  (x + 9.4, y - 1.6, 5.6, 0.45, PAGE_2), (x + 8.6, y - 1.6, 0.8, 0.85, BOOK)]
-        glyphs.append((x + 17.5, 0.6, "hey!", BOOK))
+        front += [(x + 2.6, y - 1.25, 12.8, 0.5, LEATHER), (x + 3.1, y - 1.6, 5.6, 0.4, PAGE),
+                  (x + 9.3, y - 1.6, 5.6, 0.4, PAGE_2), (x + 8.7, y - 1.6, 0.6, 0.85, LEATHER_DARK)]
+        glyphs.append((x + 17.5, 0.6, "hey!", "#e6a77d"))
     elif origin == "dance":
         p.update(legs="dangleA" if t % 2 else "dangleB", left="up" if (t // 2) % 2 else "out",
                  right="out" if (t // 2) % 2 else "up", eyes="happy")
@@ -629,6 +628,9 @@ def petted(base, t, st, p, rects, front, glyphs):
     x, y = p["x"], p["y"]
     hop = [0, -0.75, -1.5, -1.5, -0.75, 0]
     lift = hop[t] if t < len(hop) else 0
+    if origin in EXTRA:
+        EXTRA[origin]["pet"](t, bt, p, rects, front, glyphs)
+        return
     if origin == "fireplace":
         p.update(x=x + 2, legs="tuck", left="none", right="none", eyes="happy")
         draw_fireplace(rects, t * 2)
@@ -674,11 +676,10 @@ def petted(base, t, st, p, rects, front, glyphs):
         glyphs.append((x + 17, 2.2, "mm…" if t < 16 else "z", ZZZ))
         float_hearts(glyphs, t, [(x + 19, 2.0)], start=6)
     elif origin in ("type", "celebrate"):
-        draw_laptop(rects, glyphs, 0, st["seed"], False)
-        rects += [(21.75, 2.6, 6.5, 3.05, SCREEN), (23.2, 3.1, 1.3, 0.6, HEART), (25.0, 3.1, 1.3, 0.6, HEART),
-                  (23.2, 3.6, 3.1, 0.6, HEART), (23.8, 4.15, 1.9, 0.5, HEART), (24.4, 4.6, 0.7, 0.4, HEART)]
-        p.update(y=y + lift, eyes="happy")
-        glyphs.append((x + 29, 0, "✓", DONE))
+        p.update(y=y + lift, eyes="happy", left="none", right="none")
+        draw_small_laptop(front, x + 5.8, p["y"] + 1.95, "heart")
+        front += [(x + 4.9, p["y"] + 3.3, 1.0, 0.65, BODY), (x + 12.7, p["y"] + 3.3, 1.0, 0.65, BODY)]
+        float_hearts(glyphs, t, [(x + 16, 2.4)], start=6)
     elif origin == "tree":
         ornaments, star = tree_progress(bt)
         draw_tree(rects, glyphs, ornaments, star, t)
@@ -699,8 +700,11 @@ def petted(base, t, st, p, rects, front, glyphs):
             glyphs.append((x + 10, 0, "✦", ICE))
         float_hearts(glyphs, t, [(x + 17, 2.6)], start=4)
     elif origin == "read":
-        p.update(eyes="happy", left="down", right="down")
-        front += [(x + 5, y + 2.4, 8, 1.9, BOOK), (x + 5.4, y + 2.75, 7.2, 0.25, PAGE)]
+        p.update(eyes="happy", left="none", right="none", legs="tuck")
+        by = y + 0.6
+        front += [(x + 5, by + 2.1, 8, 2.4, LEATHER), (x + 5, by + 2.1, 0.35, 2.4, LEATHER_DARK),
+                  (x + 12.6, by + 2.25, 0.3, 2.1, PAGE), (x + 6.6, by + 2.8, 4.6, 0.14, GOLD), (x + 7.2, by + 3.15, 3.4, 0.1, GOLD),
+                  (x + 4.2, by + 3.0, 1.1, 0.7, BODY), (x + 12.7, by + 3.0, 1.1, 0.7, BODY)]
         float_hearts(glyphs, t, [(x + 6, 2.0), (x + 12, 1.8)], start=2)
     elif origin == "dance":
         p.update(eyes=["right", "open", "left", "open"][(t // 2) % 4] if t < 14 else "happy",
@@ -774,12 +778,11 @@ def scene(st):
         if 38 <= t < 56:
             glyphs.append((CX + 21.5, 2 - (t - 38) / 9, "♥", HEART))
     elif act == "read":
-        p.update(eyes="down", left="down", right="down", blink=t % 40 == 37)
-        front += [(CX + 3, CY + 3.25, 13, 1.75, BOOK), (CX + 4, CY + 2.75, 5, 1.5, PAGE),
-                  (CX + 9, CY + 2.75, 0.75, 1.75, BOOK), (CX + 9.75, CY + 2.75, 5, 1.5, PAGE_2)]
-        flip = t % 24
-        if flip >= 18:
-            front.append((CX + 14 - (flip - 18) * 0.9, CY + 2.25, 1, 0.5, PAGE_2))
+        moment = raw % 60
+        flipping = moment >= 48
+        p.update(legs="tuck", left="none", right="none", blink=moment == 30,
+                 eyes=("right" if moment < 54 else "left") if flipping else ("left" if moment % 24 < 12 else "right"))
+        draw_open_book(front, CX, CY + 0.6, raw // 60, moment - 48 if flipping else None)
     elif act == "dance":
         beat = t // 3
         p.update(x=CX + [0, 1, 0, -1][beat % 4], legs="stepA" if beat % 2 else "stepB",
@@ -829,20 +832,18 @@ def scene(st):
     elif act == "type":
         phase = t % 80
         thinking = phase >= 64
-        draw_laptop(rects, glyphs, t, st["seed"], not thinking)
+        p.update(legs="tuck", left="none", right="none", eyes="open", blink=t % 31 == 30)
+        draw_lap_laptop(front, glyphs, CX, CY + 0.6, t, st["seed"], not thinking)
         if thinking:
             p["eyes"] = "up" if phase < 74 else "wide"
-            glyphs.append((CX + 13, 0, "?" if phase < 74 else "!", ZZZ if phase < 74 else GOLD))
-        else:
-            p.update(right="type" if (t // 2) % 2 else "lift", eyes="right", blink=t % 31 == 30)
+            glyphs.append((CX + 16, 0.6, "?" if phase < 74 else "!", ZZZ if phase < 74 else GOLD))
     elif act == "celebrate":
         arc = [0, -0.75, -1.5, -2, -2, -1.5, -0.75, 0, 0, 0, 0, 0]
         p.update(y=CY + arc[t % len(arc)], left="up", right="up", eyes="happy")
-        draw_laptop(rects, glyphs, 0, st["seed"], False)
-        for i, (gx, gy) in enumerate([(CX - 0.5, 1), (CX + 9, 0), (CX + 17, 0.5)]):
+        draw_small_laptop(rects, 22, 4.8, "check")
+        for i, (gx, gy) in enumerate([(CX - 0.5, 1), (CX + 17, 0.5)]):
             if (t + i * 4) % 12 < 6:
                 glyphs.append((gx, gy, "✦", GOLD))
-        glyphs.append((CX + 29, 0, "✓", DONE))
     elif act in ("pet", "dangle"):
         base = st.get("resume") or {"act": st.get("from") or "look", "at": 0, "seed": st["seed"]}
         if act == "pet":
@@ -885,6 +886,8 @@ def scene(st):
         glyphs.append((35, 0, "☾", GOLD))
         if (raw // 6) % 2:
             glyphs.append((37.5, 1.4, "✦", GOLD))
+    elif act in EXTRA:
+        EXTRA[act]["draw"](t, raw, p, rects, front, glyphs)
 
     draw_clawd(rects, p)
     return rects + front, glyphs
@@ -948,6 +951,111 @@ def launch(script, *args):
     subprocess.Popen([runner, os.path.join(HERE, script), *args], cwd=HERE, creationflags=CREATE_NO_WINDOW)
 
 
+SCENE_PROBLEMS = []
+
+
+def safe_scene(state):
+    """scene(), but a scene that fails to draw shows him looking around instead
+    of stopping him; the problem is kept for his status file."""
+    try:
+        return scene(state)
+    except Exception as problem:
+        note = f"{state.get('from') or state['act']}: {type(problem).__name__}: {problem}"
+        if note not in SCENE_PROBLEMS:
+            SCENE_PROBLEMS.append(note)
+        return scene({"act": "look", "at": state["at"], "len": 30, "working": False, "seed": 1})
+
+
+# ---- The preview card beside his right-click menu ----
+
+LABEL_KEYS = {label: key for key, label in SCENES}
+CARD = "#1d1c1a"
+CARD_INNER = "#262624"
+
+
+def open_menu_rect():
+    """The screen rectangle of the deepest open pop-up menu, or None."""
+    found = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def visit(hwnd, _):
+        name = ctypes.create_unicode_buffer(16)
+        user32.GetClassNameW(hwnd, name, 16)
+        if name.value == "#32768" and user32.IsWindowVisible(hwnd):
+            rect = wt.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            found.append((rect.left, rect.top, rect.right, rect.bottom))
+            return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    return found[0] if found else None
+
+
+class ScenePreview:
+    """A small card that plays the scene under the pointer in his right-click
+    menu, beside the menu."""
+
+    def __init__(self, owner):
+        self.owner = owner
+        self.top = None
+        self.key = None
+        self.at = 0
+        self.job = None
+
+    def build(self):
+        owner = self.owner
+        self.top = tk.Toplevel(owner.root)
+        self.top.withdraw()
+        self.top.overrideredirect(True)
+        self.top.attributes("-topmost", True)
+        self.top.configure(bg=CARD)
+        self.title = tk.Label(self.top, bg=CARD, fg="#f3efe6", anchor="w",
+                              font=("Segoe UI Semibold", max(9, round(8 * owner.scale))))
+        self.title.pack(fill="x", padx=10, pady=(8, 4))
+        self.canvas = tk.Canvas(self.top, width=owner.w, height=owner.h, bg=CARD_INNER, highlightthickness=0, bd=0)
+        self.canvas.pack(padx=10, pady=(0, 10))
+        self.top.update_idletasks()
+        hwnd = user32.GetParent(self.top.winfo_id()) or self.top.winfo_id()
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, user32.GetWindowLongW(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
+
+    def show(self, key, label):
+        if key == self.key:
+            return
+        if self.top is None:
+            self.build()
+        self.key, self.at = key, 0
+        self.title.configure(text=f"{GROUP_OF.get(key, '')}  ·  {label}")
+        rect = open_menu_rect()
+        self.top.update_idletasks()
+        width = self.top.winfo_reqwidth()
+        if rect:
+            left, top, right, _ = rect
+            screen_right = user32.GetSystemMetrics(76) + user32.GetSystemMetrics(78)
+            x = right + 6 if right + 6 + width <= screen_right else left - 6 - width
+            self.top.geometry(f"+{int(x)}+{int(top)}")
+        self.top.deiconify()
+        if self.job is None:
+            self.step()
+
+    def step(self):
+        if self.key is None:
+            self.job = None
+            return
+        cycle = LENGTH[self.key][0]
+        if self.key in HOLD and self.at > cycle + 15:
+            self.at = 0
+        rects, glyphs = safe_scene({"act": self.key, "at": self.at, "len": 999, "working": False, "seed": 7})
+        self.owner.draw(rects, glyphs, self.canvas)
+        self.at += 1
+        self.job = self.owner.root.after(TICK_MS, self.step)
+
+    def hide(self):
+        self.key = None
+        if self.top is not None:
+            self.top.withdraw()
+
+
 # ---- The window ----
 
 class Clawd:
@@ -1000,6 +1108,7 @@ class Clawd:
         self.snow_var = tk.BooleanVar(value=False)
         self.snow_always_var = tk.BooleanVar(value=False)
         self.always_var = tk.BooleanVar(value=self.always)
+        self.preview = ScenePreview(self)
 
         self.canvas.bind("<ButtonPress-1>", self.on_press)
         self.canvas.bind("<B1-Motion>", self.on_drag)
@@ -1182,12 +1291,15 @@ class Clawd:
     def build_menu(self):
         menu = tk.Menu(self.root, tearoff=0)
         self.scene_var.set(self.mode)
-        for key, label in SCENES[:6]:
-            menu.add_radiobutton(label=label, variable=self.scene_var, value=key, command=self.choose_scene)
-        more = tk.Menu(menu, tearoff=0)
-        for key, label in SCENES[6:]:
-            more.add_radiobutton(label=label, variable=self.scene_var, value=key, command=self.choose_scene)
-        menu.add_cascade(label="More activities", menu=more)
+        key, label = SCENES[0]
+        menu.add_radiobutton(label=label, variable=self.scene_var, value=key, command=self.choose_scene)
+        for group, items in GROUPS:
+            sub = tk.Menu(menu, tearoff=0)
+            for key, label in items:
+                sub.add_radiobutton(label=label, variable=self.scene_var, value=key, command=self.choose_scene)
+            sub.bind("<<MenuSelect>>", self.hovered)
+            menu.add_cascade(label=f"{group}   ({len(items)})", menu=sub)
+        menu.bind("<<MenuSelect>>", self.hovered)
         menu.add_separator()
         self.snow_var.set(snow.is_running(snow.read_pid()))
         menu.add_checkbutton(label="Snow falling", variable=self.snow_var, command=self.toggle_snow)
@@ -1213,7 +1325,19 @@ class Clawd:
         self.remember("clawd", False)
         self.root.destroy()
 
+    def hovered(self, event):
+        try:
+            label = event.widget.entrycget("active", "label")
+        except tk.TclError:
+            label = ""
+        key = LABEL_KEYS.get(label)
+        if key and key != "auto":
+            self.preview.show(key, label)
+        else:
+            self.preview.hide()
+
     def menu_closed(self):
+        self.preview.hide()
         self.menu_open = False
         if user32.GetForegroundWindow() == self.hwnd:
             user32.SetForegroundWindow(self.before_menu or self.claude)
@@ -1248,15 +1372,15 @@ class Clawd:
         self.state = advance(self.state, self.working, self.grab is not None and self.grab["moved"],
                              self.mode, self.change_ticks)
         if self.shown:
-            rects, glyphs = scene(self.state)
+            rects, glyphs = safe_scene(self.state)
             sig = (rects, glyphs)
             if sig != self.sig:
                 self.sig = sig
                 self.draw(rects, glyphs)
         self.root.after(TICK_MS, self.tick)
 
-    def draw(self, rects, glyphs):
-        c, uw, uh = self.canvas, self.uw, self.uh
+    def draw(self, rects, glyphs, canvas=None):
+        c, uw, uh = canvas or self.canvas, self.uw, self.uh
         c.delete("all")
         for x, y, w, h, color in rects:
             x0, y0 = round(x * uw), round(y * uh)
@@ -1280,6 +1404,7 @@ class Clawd:
                     "always_on_top": self.always,
                     "change_every_s": round(self.change_ticks * TICK_MS / 1000) if self.change_ticks else None,
                     "act": self.state["act"],
+                    "scene_problems": SCENE_PROBLEMS + clawd_scenes.PROBLEMS,
                 }, file)
         except OSError:
             pass

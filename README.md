@@ -64,15 +64,30 @@ The settings window has the same switches: **Start with Claude Code** at the top
 
 ## 🎄 Clawd's scenes
 
-Pick one to keep on a loop, or choose **Surprise me** to let him do a bit of everything.
+**39 scenes** in five groups. Right-click him, open a group, and **hover any scene to watch a little preview of it** before you pick it. Pick one to keep it on a loop, or choose **Surprise me** to let him do a bit of everything.
+
+<p align="center">
+  <img src="docs/images/menu.png" alt="Clawd's right-click menu with the Cozy group open and a live preview card playing 'Baking gingerbread cookies'" width="760">
+</p>
 
 | | | |
 |:---:|:---:|:---:|
-| <img src="docs/images/clawd_fireplace.gif" width="260"><br>**By the fireplace, in a blanket** | <img src="docs/images/clawd_cocoa_sip.gif" width="260"><br>**Sipping hot chocolate** | <img src="docs/images/clawd_cocoa_hold.gif" width="260"><br>**Holding hot chocolate** |
-| <img src="docs/images/clawd_lights.gif" width="260"><br>**Watching the Christmas lights** | <img src="docs/images/clawd_bed.gif" width="260"><br>**Asleep in bed** | <img src="docs/images/clawd_type.gif" width="260"><br>**Typing on his laptop** |
-| <img src="docs/images/clawd_tree.gif" width="260"><br>**Decorating the tree** | <img src="docs/images/clawd_dance.gif" width="260"><br>**Dancing** | <img src="docs/images/clawd_sheet.png" width="260"><br>**…and more** |
+| <img src="docs/images/clawd_fireplace.gif" width="260"><br>**By the fireplace, in a blanket** | <img src="docs/images/scenes/cozy_window.gif" width="260"><br>**Watching the snow from the window** | <img src="docs/images/scenes/cozy_kitten.gif" width="260"><br>**A kitten asleep on his lap** |
+| <img src="docs/images/scenes/cozy_bake.gif" width="260"><br>**Baking gingerbread cookies** | <img src="docs/images/scenes/cozy_knit.gif" width="260"><br>**Knitting a striped scarf** | <img src="docs/images/clawd_read.gif" width="260"><br>**Reading a book** |
+| <img src="docs/images/clawd_lights.gif" width="260"><br>**Watching the Christmas lights** | <img src="docs/images/scenes/cute_bird.gif" width="260"><br>**Feeding a robin** | <img src="docs/images/scenes/cute_stars.gif" width="260"><br>**Stargazing** |
+| <img src="docs/images/scenes/funny_marshmallow.gif" width="260"><br>**Toasting a marshmallow** | <img src="docs/images/scenes/funny_sneeze.gif" width="260"><br>**A big sneeze** | <img src="docs/images/scenes/funny_sled.gif" width="260"><br>**Sledding into a snow pile** |
+| <img src="docs/images/scenes/winter_igloo.gif" width="260"><br>**Building an igloo** | <img src="docs/images/scenes/winter_skate.gif" width="260"><br>**Ice skating** | <img src="docs/images/scenes/winter_penguin.gif" width="260"><br>**Playing with a penguin** |
+| <img src="docs/images/clawd_type.gif" width="260"><br>**Typing on his laptop** | <img src="docs/images/scenes/funny_snowball.gif" width="260"><br>**A snowball to the face** | <img src="docs/images/scenes/cute_teddy.gif" width="260"><br>**Hugging his teddy** |
 
-Under **More activities**: building a snowman, catching a snowflake, drinking coffee, reading a book, napping in his beanie and waving. In **Surprise me** he also hops, walks, thinks and yawns.
+**All of them:**
+
+- **Cozy (16):** By the fireplace, in a blanket · Sipping hot chocolate · Holding hot chocolate · Asleep in bed · Reading a book · Drinking coffee · Napping in his beanie · Knitting a striped scarf · Watching the snow from the window · Baking gingerbread cookies · Writing a letter to Santa · Wrapping a present · A kitten asleep on his lap · Listening to music · Doing a jigsaw puzzle · Pouring a cup of tea
+- **Cute (8):** Watching the Christmas lights · Catching a snowflake · Waving · Dancing · Feeding a robin · Hugging his teddy · Holding a heart balloon · Stargazing
+- **Funny (8):** Slipping on the ice · A snowball to the face · Tangled in the lights · A big sneeze · Juggling snowballs · Sledding into a snow pile · Toasting a marshmallow · Chasing a tiny bug
+- **Winter fun (6):** Decorating the tree · Building a snowman · Making a snow angel · Ice skating · Playing with a penguin · Building an igloo
+- **Working (1):** Typing on his laptop (in *Surprise me* he types whenever Claude Code is busy)
+
+In **Surprise me** he also hops, walks, thinks and yawns in between.
 
 ## 🖱️ Using Clawd
 
@@ -80,15 +95,13 @@ Under **More activities**: building a snowman, catching a snowflake, drinking co
 |---|---|
 | **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. With hot chocolate he holds the mug up high ("my cocoa!"). In bed he keeps sleeping, hugging his pillow. His scene (fireplace, lights, bed, desk, tree…) comes along while you carry him, so you see how much room he'll take. Let go and he's straight back in it, and remembers the new spot |
 | **Click** him | Each scene has its own reaction: hearts over his blanket by the fire, a marshmallow popping out of his mug, every Christmas light flashing at once, one sleepy eye opening in bed, a heart on his laptop screen… |
-| **Right-click** him | His menu: pick a scene, turn the snow on or off, **Snow always on top**, **Clawd always on top**, open the settings, put him back in the top-right corner, or hide him |
+| **Right-click** him | His menu: the scenes by group (hover one for a live preview), turn the snow on or off, **Snow always on top**, **Clawd always on top**, open the settings, put him back in the top-right corner, or hide him |
 
 <p align="center">
   <img src="docs/images/reactions.png" alt="Clawd picked up and clicked in six scenes: fireplace, hot chocolate, Christmas lights, bed, laptop and tree" width="640">
 </p>
 
 <p align="center">
-  <img src="docs/images/menu.png" alt="Clawd's right-click menu" width="280">
-  &nbsp;&nbsp;
   <img src="docs/images/panel.png" alt="The Snow & Clawd settings window" width="400">
 </p>
 
@@ -171,7 +184,11 @@ The `checks/` folder has the scripts used to test this. They need [Pillow](https
 - `anywhere_test.py` checks where he may be dropped: inside the Claude window, or anywhere on the screen when always on top.
 - `snow_measure.py` and `zorder_check.py` check processor use, click-through and stacking.
 
-The plugin itself is `hooks/register.ts`: it runs `snowy.py session-start` when a session starts and answers `/snowy`. All of Clawd's scenes are plain lists of coloured rectangles in `clawd_overlay.pyw` (`scene()`), so adding your own is mostly a matter of drawing with numbers.
+- `scene_preview.py` renders any scene (or a whole scene file) to a contact sheet and GIFs, and `scene_sweep.py` runs every frame of every scene, pickup and click looking for errors.
+
+The plugin itself is `hooks/register.ts`: it runs `snowy.py session-start` when a session starts and answers `/snowy`.
+
+**Add your own scene:** every scene is a few plain functions that draw coloured rectangles. Drop a `.py` file into `clawd_scenes/` with a `SCENES` list. Each scene needs its loop, what happens when he's carried, and what happens when he's clicked. He'll show it in his menu, with its preview, the next time he starts. `clawd_scenes/README.md` explains the format, `clawd_kit.py` has the colours and helpers, and `clawd_scenes/cozy_tea.py` is a short, complete example.
 
 ## 📄 License
 

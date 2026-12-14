@@ -77,7 +77,8 @@ class Panel:
         self.reading = tk.StringVar(value=s["reading_area"])
         self.snow_always = tk.BooleanVar(value=s["always"])
         self.clawd_always = tk.BooleanVar(value=c["always"])
-        labels = dict(clawd.SCENES)
+        self.choices = [clawd.SCENES[0]] + [(key, f"{group}: {label}") for group, items in clawd.GROUPS for key, label in items]
+        labels = dict(self.choices)
         self.scene = tk.StringVar(value=labels.get(c["scene"], labels["auto"]))
         self.change = tk.DoubleVar(value=c["change_every"])
         self.autostart = tk.BooleanVar(value=self.settings["startup"]["with_claude_code"])
@@ -131,7 +132,7 @@ class Panel:
             row=row, column=0, columnspan=3, sticky="w", pady=(0, 6))
         row += 1
         ttk.Label(body, text="What he's doing").grid(row=row, column=0, sticky="w", padx=(0, 12))
-        choose = ttk.Combobox(body, textvariable=self.scene, values=[label for _, label in clawd.SCENES],
+        choose = ttk.Combobox(body, textvariable=self.scene, values=[label for _, label in self.choices], height=24,
                               state="readonly", width=34)
         choose.grid(row=row, column=1, columnspan=2, sticky="w", pady=4)
         choose.bind("<<ComboboxSelected>>", lambda _: self.changed())
@@ -178,7 +179,7 @@ class Panel:
             amount=int(self.amount.get()), opacity=int(self.opacity.get()), speed=int(self.speed.get()),
             size=int(self.size.get()), crystals=bool(self.crystals.get()), reading_area=self.reading.get(),
             always=bool(self.snow_always.get()))
-        keys = {label: key for key, label in clawd.SCENES}
+        keys = {label: key for key, label in self.choices}
         settings["clawd"].update(scene=keys.get(self.scene.get(), "auto"), change_every=int(self.change.get()),
                                  always=bool(self.clawd_always.get()))
         settings["startup"]["with_claude_code"] = bool(self.autostart.get())
