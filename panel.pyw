@@ -1,14 +1,17 @@
 """Snow & Clawd settings panel.
 
-One small window that controls both: snow on or off, how much snow, how see-
-through, how fast, how big, whether some flakes are turning crystals, and how
-calm the middle of the window (where you read) stays; Clawd on or off, what he
-is doing, and in "Surprise me" how long he keeps each activity. Every change is
-saved to settings.json beside this file at once, and the snow and Clawd pick it
-up within a second. While this window is in front the snow and Clawd stay
-visible, so you can watch the change.
+One small window that controls both: whether they start with Claude Code;
+snow on or off, how much snow, how see-through, how fast, how big, whether some
+flakes are turning crystals, and how calm the middle of the window (where you
+read) stays; Clawd on or off, what he is doing, and in "Surprise me" how long
+he keeps each activity. Every change is saved at once to settings.json in
+%USERPROFILE%\\.claude\\snowy-clawd, and the snow and Clawd pick it up within a
+second. Switching the snow or Clawd off here keeps them off at the next start.
+While this window is in front the snow and Clawd stay visible, so you can
+watch the change.
 
-Run: pythonw panel.pyw   (or right-click Clawd and choose "Snow & Clawd settings…")
+Run: pythonw panel.pyw   (or type /snowy in Claude Code, or right-click Clawd
+and choose "Snow & Clawd settings…")
 Opening it again brings the open one to the front.
 """
 
@@ -53,6 +56,7 @@ class Panel:
             style.theme_use("vista")
         style.configure("Note.TLabel", foreground="#5f6368")
         style.configure("Head.TLabel", font=("Segoe UI Semibold", 12))
+        style.configure("Big.TCheckbutton", font=("Segoe UI Semibold", 11))
         self.settings = snow.load_settings()
         self.pending = None
         self.hold_running_check = 0
@@ -74,8 +78,18 @@ class Panel:
         labels = dict(clawd.SCENES)
         self.scene = tk.StringVar(value=labels.get(c["scene"], labels["auto"]))
         self.change = tk.DoubleVar(value=c["change_every"])
+        self.autostart = tk.BooleanVar(value=self.settings["startup"]["with_claude_code"])
 
         row = 0
+        ttk.Checkbutton(body, text="Start with Claude Code", variable=self.autostart, command=self.changed,
+                        style="Big.TCheckbutton").grid(row=row, column=0, columnspan=3, sticky="w")
+        row += 1
+        ttk.Label(body, text="Each time a Claude Code session starts, the snow and Clawd start too "
+                             "(whichever are switched on below). Type /snowy in Claude Code to open this panel.",
+                  style="Note.TLabel", wraplength=420).grid(row=row, column=0, columnspan=3, sticky="w", pady=(2, 0))
+        row += 1
+        ttk.Separator(body).grid(row=row, column=0, columnspan=3, sticky="ew", pady=14)
+        row += 1
         ttk.Label(body, text="Snow", style="Head.TLabel").grid(row=row, column=0, columnspan=3, sticky="w")
         row += 1
         ttk.Checkbutton(body, text="Snow falling", variable=self.snow_on, command=self.toggle_snow).grid(
@@ -155,6 +169,12 @@ class Panel:
             size=int(self.size.get()), crystals=bool(self.crystals.get()), reading_area=self.reading.get())
         keys = {label: key for key, label in clawd.SCENES}
         settings["clawd"].update(scene=keys.get(self.scene.get(), "auto"), change_every=int(self.change.get()))
+        settings["startup"]["with_claude_code"] = bool(self.autostart.get())
+        snow.save_settings(settings)
+
+    def remember(self, part, on):
+        settings = snow.load_settings()
+        settings["startup"][part] = on
         snow.save_settings(settings)
 
     def calm_defaults(self):
@@ -171,10 +191,12 @@ class Panel:
 
     def toggle_snow(self):
         self.hold_running_check = 4
+        self.remember("snow", bool(self.snow_on.get()))
         clawd.launch("snow_overlay.pyw", "start" if self.snow_on.get() else "stop")
 
     def toggle_clawd(self):
         self.hold_running_check = 4
+        self.remember("clawd", bool(self.clawd_on.get()))
         clawd.launch("clawd_overlay.pyw", "start" if self.clawd_on.get() else "stop")
 
     def check_running(self):

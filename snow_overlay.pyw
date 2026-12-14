@@ -11,19 +11,22 @@ Minimising Claude only hides the snow; it stops by itself when Claude has been
 closed for 30 seconds.
 
 How it looks (amount, opacity, speed, size, crystals, and whether the reading
-area in the middle stays calm) comes from settings.json beside this file, which
-panel.pyw and Clawd's right-click menu write. Changes show within a second.
+area in the middle stays calm) comes from settings.json in
+%USERPROFILE%\\.claude\\snowy-clawd, which panel.pyw, Clawd's right-click menu
+and the /snowy command write. Changes show within a second. That folder also
+holds the state files, so updating the plugin never loses them.
 
 Run (no console window):
     pythonw snow_overlay.pyw          turn the snow on, or off if it is already on
     pythonw snow_overlay.pyw start    turn it on (does nothing if already on)
     pythonw snow_overlay.pyw stop     turn it off
-While it runs, status.json beside this file says what it found and what it shows.
+While it runs, status.json in that folder says what it found and what it shows.
 
-clawd_overlay.pyw and panel.pyw borrow process_path, process_started,
-find_claude_window, window_rect, window_pid, load_settings, save_settings and
-CLAUDE_GONE_SECONDS from this file: keep those names, and keep the file safe to
-import (nothing runs until main()). Needs Windows 10 or 11.
+clawd_overlay.pyw, panel.pyw and snowy.py borrow helpers from this file
+(process_path, process_started, find_claude_window, window_rect, window_pid,
+load_settings, save_settings, claim_single_instance, DATA and more): keep those
+names, and keep the file safe to import (nothing runs until main()).
+Needs Windows 10 or 11.
 """
 
 import ctypes
@@ -37,14 +40,21 @@ import time
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PID_FILE = os.path.join(HERE, "snow_overlay.pid")
-STATUS_FILE = os.path.join(HERE, "status.json")
-SETTINGS_FILE = os.path.join(HERE, "settings.json")
-CLAWD_PID_FILE = os.path.join(HERE, "clawd_overlay.pid")
+DATA = os.path.join(os.path.expanduser("~"), ".claude", "snowy-clawd")  # settings and state, kept across updates
+os.makedirs(DATA, exist_ok=True)
+PID_FILE = os.path.join(DATA, "snow_overlay.pid")
+STATUS_FILE = os.path.join(DATA, "status.json")
+SETTINGS_FILE = os.path.join(DATA, "settings.json")
+CLAWD_PID_FILE = os.path.join(DATA, "clawd_overlay.pid")
 PANEL_TITLE = "Snow & Clawd"
 CLAUDE_GONE_SECONDS = 30
 
 DEFAULTS = {
+    "startup": {
+        "with_claude_code": True,  # start what is switched on below whenever a Claude Code session starts
+        "snow": True,
+        "clawd": True,
+    },
     "snow": {
         "amount": 45,        # flakes on screen
         "opacity": 45,       # percent
@@ -335,6 +345,22 @@ def is_running(pid, pid_file=PID_FILE):
 
 def read_pid():
     return read_pid_file(PID_FILE)
+
+
+_instance_locks = []
+
+
+def claim_single_instance(name):
+    """True if this process is the only one holding `name`: two Claude Code
+    sessions starting at the same moment cannot start two copies."""
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.argtypes = [ctypes.c_void_p, wt.BOOL, wt.LPCWSTR]
+    k.CreateMutexW.restype = wt.HANDLE
+    handle = k.CreateMutexW(None, False, "Local\\SnowyClawd-" + name)
+    if not handle or ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        return False
+    _instance_locks.append(handle)
+    return True
 
 
 def stop_running():
@@ -753,7 +779,7 @@ def main():
     if command == "stop" or (command == "toggle" and running):
         stop_running()
         return
-    if running:
+    if running or not claim_single_instance("snow"):
         return
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)

@@ -22,8 +22,8 @@ Run (no console window):
     pythonw clawd_overlay.pyw start    turn him on (does nothing if already on)
     pythonw clawd_overlay.pyw stop     turn him off
 His spot is kept in clawd_spot.json, his scene in settings.json and what he is
-doing in clawd_status.json, all beside this file. Window helpers come from
-snow_overlay.pyw beside it.
+doing in clawd_status.json, all in %USERPROFILE%\\.claude\\snowy-clawd. Window
+helpers come from snow_overlay.pyw beside this file.
 """
 
 import ctypes
@@ -38,14 +38,15 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PID_FILE = os.path.join(HERE, "clawd_overlay.pid")
-SPOT_FILE = os.path.join(HERE, "clawd_spot.json")
-STATUS_FILE = os.path.join(HERE, "clawd_status.json")
 PROJECTS = os.path.expanduser("~/.claude/projects")
 
 _spec = importlib.util.spec_from_file_location("snow_overlay", os.path.join(HERE, "snow_overlay.pyw"))
 snow = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(snow)
+
+PID_FILE = snow.CLAWD_PID_FILE
+SPOT_FILE = os.path.join(snow.DATA, "clawd_spot.json")
+STATUS_FILE = os.path.join(snow.DATA, "clawd_status.json")
 
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
@@ -852,8 +853,17 @@ class Clawd:
         menu.add_command(label="Snow & Clawd settings…", command=lambda: launch("panel.pyw"))
         menu.add_separator()
         menu.add_command(label="Back to the top-right corner", command=self.back_to_corner)
-        menu.add_command(label="Hide Clawd", command=self.root.destroy)
+        menu.add_command(label="Hide Clawd", command=self.hide)
         return menu
+
+    def remember(self, part, on):
+        settings = snow.load_settings()
+        settings["startup"][part] = on
+        snow.save_settings(settings)
+
+    def hide(self):
+        self.remember("clawd", False)
+        self.root.destroy()
 
     def menu_closed(self):
         self.menu_open = False
@@ -867,6 +877,7 @@ class Clawd:
         self.follow_settings()
 
     def toggle_snow(self):
+        self.remember("snow", bool(self.snow_var.get()))
         launch("snow_overlay.pyw", "start" if self.snow_var.get() else "stop")
 
     def back_to_corner(self):
@@ -925,7 +936,7 @@ def main():
     if command == "stop" or (command == "toggle" and running):
         stop_running()
         return
-    if running:
+    if running or not snow.claim_single_instance("clawd"):
         return
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)

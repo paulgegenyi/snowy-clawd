@@ -1,0 +1,12 @@
+{
+  "name": "snowy-clawd",
+  "description": "Snowy Clawd: calm snow and a cozy pixel Clawd for the Claude desktop app on Windows.",
+  "owner": { "name": "paulgegenyi" },
+  "plugins": [
+    {
+      "name": "snowy-clawd",
+      "source": "./",
+      "description": "Calm snow and a cozy pixel Clawd over the Claude desktop app on Windows."
+    }
+  ]
+}
