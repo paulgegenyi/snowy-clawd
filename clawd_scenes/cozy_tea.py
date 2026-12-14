@@ -52,8 +52,6 @@ def draw(t, live, p, rects, front, glyphs):
         p.update(eyes="right" if t < 32 else "happy", right="side")
     if t >= 14 and not sipping:
         steam(front, 21.5, 5.6, live)
-    if 48 <= t < 62:
-        glyphs.append((CX + 16, 1.0, "ahh~", STEAM))
     p["blink"] = t in (4, 66)
 
 

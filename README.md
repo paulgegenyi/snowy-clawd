@@ -56,7 +56,7 @@ The settings window has the same switches: **Start with Claude Code** at the top
 
 - **Snow that doesn't get in your way.** Soft, slightly see-through flakes with a faint shadow, so they show on light and dark themes. A few of the bigger ones are six-armed crystals that slowly turn. The middle of the window, where you read, stays calm: faint snow, no snow, or the same as the sides, your choice.
 - **Almost no processor use.** The snow is handed to Windows' own screen compositor once, and Windows plays it on the graphics chip by itself. The program just sleeps.
-- **Clawd, the cozy desk buddy.** He lives in a little see-through window over Claude's. You can drag him anywhere over it, click him for hearts, or right-click him for a menu.
+- **Clawd, the cozy desk buddy.** He lives in a little see-through window over Claude's, with a very slight drop shadow so he stands out on light backgrounds. You can drag him anywhere over it, click him for hearts, or right-click him for a menu.
 - **He knows when Claude is working.** In *Surprise me*, while Claude Code is writing in any chat, he types on his laptop. When it finishes, he celebrates.
 - **One settings window for everything.** Start with Claude Code, snow on or off, amount, opacity, speed, flake size, crystals, the calm reading area, Clawd on or off, his scene, and how often he switches activities. Every change shows within a second.
 - **Out of the way.** Clicks, typing and scrolling go straight through the snow to Claude. Both hide when Claude isn't the window in front (or is minimised), and switch themselves off 30 seconds after Claude closes.
@@ -64,27 +64,27 @@ The settings window has the same switches: **Start with Claude Code** at the top
 
 ## 🎄 Clawd's scenes
 
-**39 scenes** in five groups. Right-click him, open a group, and **hover any scene to watch a little preview of it** before you pick it. Pick one to keep it on a loop, or choose **Surprise me** to let him do a bit of everything.
+**39 scenes** in five groups. They aren't little stories: each is one calm, cozy moment that just keeps quietly looping, so Clawd is good company in the corner of your screen rather than something to watch. Right-click him, open a group, and **hover any scene to watch a little preview of it** before you pick it. Pick one to keep it on a loop, or choose **Surprise me** to let him do a bit of everything.
 
 <p align="center">
-  <img src="docs/images/menu.png" alt="Clawd's right-click menu with the Cozy group open and a live preview card playing 'Baking gingerbread cookies'" width="760">
+  <img src="docs/images/menu.png" alt="Clawd's right-click menu with the Cozy group open and a live preview card playing a scene" width="760">
 </p>
 
 | | | |
 |:---:|:---:|:---:|
 | <img src="docs/images/clawd_fireplace.gif" width="260"><br>**By the fireplace, in a blanket** | <img src="docs/images/scenes/cozy_window.gif" width="260"><br>**Watching the snow from the window** | <img src="docs/images/scenes/cozy_kitten.gif" width="260"><br>**A kitten asleep on his lap** |
-| <img src="docs/images/scenes/cozy_bake.gif" width="260"><br>**Baking gingerbread cookies** | <img src="docs/images/scenes/cozy_knit.gif" width="260"><br>**Knitting a striped scarf** | <img src="docs/images/clawd_read.gif" width="260"><br>**Reading a book** |
-| <img src="docs/images/clawd_lights.gif" width="260"><br>**Watching the Christmas lights** | <img src="docs/images/scenes/cute_bird.gif" width="260"><br>**Feeding a robin** | <img src="docs/images/scenes/cute_stars.gif" width="260"><br>**Stargazing** |
-| <img src="docs/images/scenes/funny_marshmallow.gif" width="260"><br>**Toasting a marshmallow** | <img src="docs/images/scenes/funny_sneeze.gif" width="260"><br>**A big sneeze** | <img src="docs/images/scenes/funny_sled.gif" width="260"><br>**Sledding into a snow pile** |
-| <img src="docs/images/scenes/winter_igloo.gif" width="260"><br>**Building an igloo** | <img src="docs/images/scenes/winter_skate.gif" width="260"><br>**Ice skating** | <img src="docs/images/scenes/winter_penguin.gif" width="260"><br>**Playing with a penguin** |
-| <img src="docs/images/clawd_type.gif" width="260"><br>**Typing on his laptop** | <img src="docs/images/scenes/funny_snowball.gif" width="260"><br>**A snowball to the face** | <img src="docs/images/scenes/cute_teddy.gif" width="260"><br>**Hugging his teddy** |
+| <img src="docs/images/scenes/cozy_bake.gif" width="260"><br>**Cookies warm from the oven** | <img src="docs/images/scenes/cozy_knit.gif" width="260"><br>**Knitting a striped scarf** | <img src="docs/images/clawd_read.gif" width="260"><br>**Reading a book** |
+| <img src="docs/images/clawd_lights.gif" width="260"><br>**Watching the Christmas lights** | <img src="docs/images/scenes/cute_bird.gif" width="260"><br>**A robin on his paw** | <img src="docs/images/scenes/cute_stars.gif" width="260"><br>**Stargazing** |
+| <img src="docs/images/scenes/funny_marshmallow.gif" width="260"><br>**Toasting a marshmallow** | <img src="docs/images/scenes/funny_fishing.gif" width="260"><br>**Ice fishing (caught a boot)** | <img src="docs/images/scenes/funny_twin.gif" width="260"><br>**With his snow twin** |
+| <img src="docs/images/scenes/winter_igloo.gif" width="260"><br>**Peeking out of his igloo** | <img src="docs/images/scenes/winter_skate.gif" width="260"><br>**Gliding on the ice** | <img src="docs/images/scenes/winter_penguin.gif" width="260"><br>**With his penguin friend** |
+| <img src="docs/images/clawd_type.gif" width="260"><br>**Typing on his laptop** | <img src="docs/images/scenes/funny_tangled.gif" width="260"><br>**Tangled in fairy lights** | <img src="docs/images/scenes/cute_teddy.gif" width="260"><br>**Hugging his teddy** |
 
 **All of them:**
 
-- **Cozy (16):** By the fireplace, in a blanket · Sipping hot chocolate · Holding hot chocolate · Asleep in bed · Reading a book · Drinking coffee · Napping in his beanie · Knitting a striped scarf · Watching the snow from the window · Baking gingerbread cookies · Writing a letter to Santa · Wrapping a present · A kitten asleep on his lap · Listening to music · Doing a jigsaw puzzle · Pouring a cup of tea
-- **Cute (8):** Watching the Christmas lights · Catching a snowflake · Waving · Dancing · Feeding a robin · Hugging his teddy · Holding a heart balloon · Stargazing
-- **Funny (8):** Slipping on the ice · A snowball to the face · Tangled in the lights · A big sneeze · Juggling snowballs · Sledding into a snow pile · Toasting a marshmallow · Chasing a tiny bug
-- **Winter fun (6):** Decorating the tree · Building a snowman · Making a snow angel · Ice skating · Playing with a penguin · Building an igloo
+- **Cozy (16):** By the fireplace, in a blanket · Sipping hot chocolate · Holding hot chocolate · Asleep in bed · Reading a book · Drinking coffee · Napping in his beanie · Knitting a striped scarf · Watching the snow from the window · Cookies warm from the oven · Writing to Santa by candlelight · Shaking a wrapped present · A kitten asleep on his lap · Listening to music · Doing a jigsaw puzzle · Pouring a cup of tea
+- **Cute (8):** Watching the Christmas lights · Catching a snowflake · Waving · Dancing · A robin on his paw · Hugging his teddy · Holding a heart balloon · Stargazing
+- **Funny (8):** Toasting a marshmallow · Tangled in fairy lights · A ladybug on his nose · A tiny snowman on his head · Lazy juggling · On a sled that never goes · Ice fishing (caught a boot) · With his snow twin
+- **Winter fun (6):** Decorating the tree · Building a snowman · Lying in a snow angel · Gliding on the ice · With his penguin friend · Peeking out of his igloo
 - **Working (1):** Typing on his laptop (in *Surprise me* he types whenever Claude Code is busy)
 
 In **Surprise me** he also hops, walks, thinks and yawns in between.

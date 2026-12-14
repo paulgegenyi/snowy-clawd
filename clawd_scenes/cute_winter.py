@@ -1,6 +1,7 @@
-"""Cute and Winter fun scenes: a robin that comes for crumbs, a teddy hug, a heart
-balloon, stargazing through a telescope, a snow angel, ice skating, a penguin
-friend and an igloo built block by block."""
+"""Calm Cute and Winter fun scenes: Clawd keeping company with a robin on his paw,
+a teddy, a heart balloon and a telescope under the stars; lying in a snow angel,
+gliding on a frozen pond, swaying with a penguin friend and peeking out of his
+igloo. Each is one quiet situation that simply loops."""
 
 import math
 
@@ -14,6 +15,7 @@ RED = "#e5484d"
 RED_DARK = "#b8343f"
 SNOW_SHADE = "#dde6f0"
 ROBIN_RED = "#e8552d"
+TOE = "#a8492f"
 
 
 def sprite(out, x, y, rows, ink, flip=False, pw=DX, ph=DY):
@@ -41,10 +43,23 @@ def ease(k):
     return k * k * (3 - 2 * k)
 
 
+def wave(t, period, size):
+    """A gentle back-and-forth of the given size, snapped to whole screen pixels."""
+    return round(size * math.sin(2 * math.pi * t / period) * 6) / 6
+
+
 def flake(out, x, y, big=False):
     """A snow clump with a blue-grey rim, so it shows on light and dark."""
     w, h = (0.9, 0.42) if big else (0.6, 0.28)
     out += [(x - w / 2, y - h / 2, w, h, SNOW_EDGE), (x - w / 2 + PX, y - h / 2 + PY, w - 2 * PX, h - 2 * PY, SNOW)]
+
+
+def snowfall(out, t, cycle, n, x0, x1, seed=0):
+    """n flakes drifting down through the room, the same flakes every frame, looping with the scene."""
+    for i in range(n):
+        x = x0 + (mix(i * 31 + seed) % int((x1 - x0) * 10)) / 10 + 0.35 * math.sin(2 * math.pi * (2 * t / cycle + i / 3))
+        y = 0.2 + ((t / cycle * 8.6 * (1 + i % 2)) + (mix(i * 17 + seed) % 86) / 10) % 8.6
+        out += [(x - 0.25, y - 0.11, 0.5, 0.23, SNOW_EDGE), (x - 0.25 + PX, y - 0.11 + PY, 0.5 - 2 * PX, 0.23 - 2 * PY, SNOW)]
 
 
 def puff(out, cx, cy, k, n=8, rx=7.5, ry=2.8):
@@ -60,6 +75,12 @@ def snow_ground(rects):
     rects += [(0, 7.95, 40, 1.05, SNOW), (0, 7.9, 40, 0.09, SNOW_EDGE)]
     for k, (sx, sy) in enumerate([(2.5, 8.5), (9.0, 8.7), (15.5, 8.45), (22.0, 8.65), (28.5, 8.5), (35.0, 8.7)]):
         rects.append((sx, sy, 1.6 + (k % 2) * 0.8, 0.09, SNOW_EDGE))
+
+
+def rising(glyphs, t, start, x, y, mark, colour, length=14):
+    """One small symbol drifting up from (x, y) for `length` ticks from `start`."""
+    if start <= t < start + length:
+        glyphs.append((x + 0.15 * math.sin((t - start) * 0.6), y - (t - start) * 0.11, mark, colour))
 
 
 def legs_bottom(p):
@@ -79,7 +100,6 @@ def legs_bottom(p):
             h = 1 if first else 1.6
         out.append((p["x"] + lx, y + 4 + h))
     return out
-
 
 
 ROBIN_INK = {"b": "#8a5a3c", "d": "#5e3b26", "r": ROBIN_RED, "w": "#f1e8da", "k": EYE, "y": "#e9a23b",
@@ -105,6 +125,16 @@ ROBIN = {
              "yyrrrrwddd....",
              "...wwwwd......",
              "....l..l......"],
+    "fluff": ["...bbbbb......",
+              "..bbbbbbbb....",
+              ".brkrbbbbbb..d",
+              "yyrrrrbbbbbbdd",
+              "rrrrrrbbbbbddd",
+              "rrrrrrrbddddd.",
+              "rrrrrrrdddddd.",
+              ".rrrrrwdddd...",
+              "..wwwwwwd.....",
+              "....l..l......"],
     "up": ["......dd......",
            "....bbddd.....",
            "..bbbbbdd.....",
@@ -113,22 +143,10 @@ ROBIN = {
            ".rrrrrbbbbdd..",
            "..rrrrwbbb....",
            "...wwwwb......",
-           "..............",
+           "....l..l......",
            ".............."],
-    "down": ["..............",
-             "...bbbb.......",
-             "..bbbbbbb.....",
-             ".brkrbbbbb...d",
-             "yyrrrrbbbbbddd",
-             ".rrrrrbdddddd.",
-             "..rrrrwddddd..",
-             "...wwwwddd....",
-             ".......dd.....",
-             ".............."],
 }
-PAW = (17.4, 4.75)
-HEAD = (8.5, 3.0)
-PECKS = (33, 39, 45)
+PERCH = (17.6, 4.75)
 
 
 def robin(out, x, feet, pose="sit", right=False):
@@ -136,78 +154,46 @@ def robin(out, x, feet, pose="sit", right=False):
     sprite(out, x, feet - 10 * DY, ROBIN[pose], ROBIN_INK, flip=right)
 
 
-def robin_at(t):
-    """The robin at tick t: x, feet y, pose, facing right."""
-    wing = "up" if t % 2 else "down"
-    if t < 16:
-        return 40.5 - 16.5 * t / 16, 8.0 + [0, -0.45, -0.6, -0.3][t % 4], "sit", False
-    if t < 24:
-        return 24.0, 8.0, "peck" if t in (19, 20) else "sit", False
-    if t < 30:
-        k = (t - 24) / 6
-        return lerp(24.0, PAW[0], k), lerp(8.0, PAW[1], k) - math.sin(math.pi * k) * 1.2, wing, False
-    if t < 48:
-        return PAW[0], PAW[1], "peck" if any(s <= t < s + 2 for s in PECKS) else "sit", False
-    if t < 54:
-        k = (t - 48) / 6
-        return lerp(PAW[0], HEAD[0], k), lerp(PAW[1], HEAD[1], k) - math.sin(math.pi * k) * 1.4, wing, False
-    if t < 84:
-        return HEAD[0], HEAD[1] - (0.3 if t in (65, 66, 75, 76) else 0), "sit", True
-    k = (t - 84) / 16
-    return lerp(HEAD[0], 42.0, k), lerp(HEAD[1], 1.9, k) - math.sin(math.pi * k) * 0.5, wing, True
+def crumbs(front):
+    """Three breadcrumbs on his held-out paw."""
+    for cx in (16.3, 16.85, 17.35):
+        front += [(cx, 4.6, 0.34, 0.15, "#d49a4a"), (cx + PX, 4.6, PX, 0.08, "#f0c987")]
 
 
-def crumbs(front, n):
-    """Breadcrumbs on his held-out paw."""
-    for cx in (17.8, 17.2, 16.6)[3 - n:]:
-        front += [(cx, 4.6, 0.34, 0.15, "#d49a4a"), (cx + 0.17, 4.6, 0.17, 0.08, "#f0c987")]
+def perched(t):
+    """What the robin on his paw is doing at tick t of the loop: pose and whether it faces out."""
+    if t in (10, 11, 14, 15, 60, 61):
+        return "peck", False
+    if 30 <= t < 36:
+        return "fluff", False
+    if 46 <= t < 58:
+        return "sit", True
+    return "sit", False
 
 
 def bird_draw(t, live, p, rects, front, glyphs):
-    x, feet, pose, right = robin_at(t)
-    if 12 <= t < 48:
-        p["right"] = "lift"
-        crumbs(front, 3 - sum(t >= s + 1 for s in PECKS))
-    elif 86 <= t < 96:
-        p["right"] = "up" if (t // 2) % 2 else "out"
-    p["eyes"] = ("open" if t < 4 else "right" if t < 40 else "happy" if t < 48 else "up" if t < 62
-                 else "happy" if t < 84 else "right")
-    p["blink"] = t in (10, 36)
-    robin(front, x, feet, pose, right)
-    if 16 <= t < 23:
-        glyphs.append((25.0, 5.0 - (t - 16) * 0.12, "♪", NOTE))
-    if 56 <= t < 82 and (t - 56) % 9 < 7:
-        phase = (t - 56) % 9
-        glyphs.append((13.4 + phase * 0.1, 1.2 - phase * 0.13, "♫" if (t - 56) // 9 % 2 else "♪", NOTE))
-    float_hearts(glyphs, t, [(CX + 17, 3.2)], start=66)
+    pose, out = perched(t)
+    p.update(right="lift", eyes="happy" if 50 <= t < 62 else "right", blink=t in (8, 40))
+    crumbs(front)
+    robin(front, PERCH[0] - (1 if out else 0), PERCH[1], pose, out)
+    rising(glyphs, t, 48, 21.5, 2.3, "♪", NOTE, 8)
+    if (live // 72) % 2:
+        rising(glyphs, t, 62, CX + 9.2, 1.8, "♥", HEART, 9)
 
 
 def bird_lift(t, base_t, p, rects, front, glyphs):
-    p.update(eyes="right", right="side")
-    robin(front, 18.6, 3.0 + [0, -0.2, -0.35, -0.2][t % 4], "up" if t % 2 else "down")
-    glyphs.append((CX + 22.5, 0.4, "tweet!", ROBIN_RED))
+    p.update(eyes="up", left="side")
+    robin(front, 14.6, 2.5, "up" if (t // 3) % 2 else "sit")
+    glyphs.append((CX + 19.6, 0.3, "tweet!", ROBIN_RED))
 
 
 def bird_pet(t, base_t, p, rects, front, glyphs):
-    """A click: wherever the robin is, it hops and chirps a heart."""
-    x, feet, _, right = robin_at(base_t)
-    if base_t < 16 or base_t >= 84 or 48 <= base_t < 54:
-        x, feet, right = HEAD[0], HEAD[1], True
-    elif 24 <= base_t < 30:
-        x, feet = PAW
-    if 12 <= base_t < 48:
-        p["right"] = "lift"
-        crumbs(front, 3 - sum(base_t >= s + 1 for s in PECKS))
     hop = [0, -0.35, -0.6, -0.35, 0, 0, -0.35, -0.6, -0.35, 0]
-    robin(front, x, feet + (hop[t] if t < len(hop) else 0), "sit", right)
-    beak, top = x + (4.4 if right else -0.9), feet - 10 * DY
-    p["eyes"] = "happy" if t >= 8 else "up" if feet <= HEAD[1] else "right"
-    if 1 <= t < 7:
-        glyphs.append((beak, top - 0.9, "♪", NOTE))
-    if 6 <= t < 24:
-        glyphs.append((beak + (t - 6) * 0.05 * (1 if right else -1), top - 0.25 - (t - 6) * 0.045, "♥", HEART))
-    float_hearts(glyphs, t, [(CX + 0.5, 3.0)], start=9)
-
+    p.update(right="lift", eyes="happy" if t >= 6 else "right")
+    crumbs(front)
+    robin(front, PERCH[0] - 1, PERCH[1] + (hop[t] if t < len(hop) else 0), "sit", True)
+    rising(glyphs, t, 1, 21.6, 2.4, "♪", NOTE, 6)
+    rising(glyphs, t, 7, 21.4, 2.6, "♥", HEART, 16)
 
 
 TEDDY_INK = {"F": "#9c6539", "f": "#6e4428", "p": "#d99a6c", "m": "#e3bf8f", "n": "#3a2418", "k": EYE,
@@ -232,12 +218,11 @@ TEDDY = ["...ff.....ff...",
          "..pppF...Fppp..",
          "..fff.....fff.."]
 TX, TY = 0.5, 3 / 13
-TOE = "#a8492f"
 
 
-def hug(front, p, raise_=0.0, nudge=0.0):
+def hug(front, p, nudge=0.0):
     """A big teddy bear held against his front, his two paws round its arms."""
-    tx, ty = p["x"] + 5.25 + nudge, p["y"] + 1.6 - raise_
+    tx, ty = p["x"] + 5.25 + nudge, p["y"] + 1.6
     sprite(front, tx, ty, TEDDY, TEDDY_INK, pw=TX, ph=TY)
     for px in (tx - 0.4, tx + 5.95):
         py = ty + 12 * TY + 0.05
@@ -246,13 +231,11 @@ def hug(front, p, raise_=0.0, nudge=0.0):
 
 
 def teddy_draw(t, live, p, rects, front, glyphs):
-    dx = [0, 0.25, 0.5, 0.25, 0, -0.25, -0.5, -0.25][(t // 4) % 8]
-    squeeze = 36 <= t < 43
-    p.update(x=CX + dx, left="none", right="none", legs="tuck", squish=squeeze,
-             eyes="closed" if t < 14 or squeeze else "happy")
+    snug = t < 16 or 40 <= t < 56
+    p.update(x=CX + wave(t, 64, 0.5), left="none", right="none", legs="tuck",
+             eyes="closed" if snug else "happy")
     hug(front, p)
-    float_hearts(glyphs, t, [(CX + 17.5, 3.2)], start=18)
-    float_hearts(glyphs, t, [(CX + 0.5, 3.0), (CX + 17, 3.2), (CX + 18.8, 3.4)], start=37)
+    rising(glyphs, t, 22, CX + 17.4, 3.2, "♥", HEART)
 
 
 def teddy_lift(t, base_t, p, rects, front, glyphs):
@@ -262,16 +245,11 @@ def teddy_lift(t, base_t, p, rects, front, glyphs):
 
 
 def teddy_pet(t, base_t, p, rects, front, glyphs):
-    nuzzle = [0, 0.17, 0, -0.17][t % 4] if t < 10 else 0
     p.update(left="none", right="none", legs="tuck", eyes="happy")
-    hug(front, p, 0.0, nuzzle)
-    if t >= 6:
-        y = p["y"] + 0.6
-        front += [(p["x"] + 3.6, y + 2.25, 1.3, 0.4, PINK), (p["x"] + 13.1, y + 2.25, 1.3, 0.4, PINK)]
-    if 4 <= t < 22:
-        glyphs.append((CX + 8.45, 3.1 - (t - 4) * 0.13, "♥", HEART))
-    float_hearts(glyphs, t, [(CX + 17.5, 3.2)], start=9)
-
+    hug(front, p, [0, 0.17, 0, -0.17][t % 4] if t < 10 else 0)
+    y = p["y"] + 0.6
+    front += [(p["x"] + 3.6, y + 2.25, 1.3, 0.4, PINK), (p["x"] + 13.1, y + 2.25, 1.3, 0.4, PINK)]
+    rising(glyphs, t, 4, CX + 8.45, 3.1, "♥", HEART, 18)
 
 
 BALLOON_INK = {"R": RED, "D": RED_DARK, "W": "#ffc2cb"}
@@ -307,11 +285,10 @@ def float_spot(t):
 
 def balloon_draw(t, live, p, rects, front, glyphs):
     bx, by = float_spot(t)
-    hop = [0, -0.4, -0.7, -0.4, 0, 0, -0.4, -0.7, -0.4, 0][t - 22] if 22 <= t < 32 else 0
-    p.update(y=CY + hop, right="hold", blink=t in (9, 55), glint=HEART,
-             eyes="up" if t < 22 else "happy" if t < 34 else "big" if t < 50 else "up")
-    balloon(front, bx, max(0.08, by + hop * 0.6), CX + 17.6, CY + 2 + hop)
-    float_hearts(glyphs, t, [(CX + 0.5, 3.0)], start=36)
+    p.update(right="hold", blink=t in (9, 47), eyes="happy" if 22 <= t < 36 else "up")
+    balloon(front, bx, by, CX + 17.6, CY + 2)
+    if (live // 60) % 2:
+        rising(glyphs, t, 38, CX + 0.5, 3.0, "♥", HEART)
 
 
 def balloon_lift(t, base_t, p, rects, front, glyphs):
@@ -329,8 +306,7 @@ def balloon_pet(t, base_t, p, rects, front, glyphs):
     balloon(front, bx, by + (arc[t] if t < len(arc) else 0), CX + 17.6, CY + (1.25 if boop else 2))
     if 3 <= t < 14 and t % 4 < 2:
         glyphs.append((bx + 2.4, 1.6, "✦", HEART))
-    float_hearts(glyphs, t, [(CX + 0.5, 3.0), (CX + 18.6, 3.4)], start=5)
-
+    rising(glyphs, t, 5, CX + 0.5, 3.0, "♥", HEART, 18)
 
 
 TUBE, TUBE_LIGHT, TUBE_DARK = "#4a6fa5", "#7d9fd1", "#2f4c78"
@@ -338,6 +314,8 @@ BRASS, BRASS_LIGHT, LENS = "#c9962e", "#efc25a", "#bfe3ff"
 STAR_RIM, STAR_MID = "#d99a1e", "#ffe48a"
 STARS = [(18.0, 1.0), (21.5, 0.4), (26.8, 0.3), (29.6, 1.6), (33.2, 0.6), (36.2, 2.4), (38.4, 0.9),
          (31.0, 3.6), (8.5, 0.4), (13.6, 1.4)]
+HEART_STARS = [(31.5, 1.0), (32.4, 0.4), (33.6, 0.45), (34.2, 1.2), (33.6, 2.1), (32.5, 2.9), (31.5, 3.5),
+               (30.5, 2.9), (29.4, 2.1), (28.8, 1.2), (29.4, 0.45), (30.6, 0.4), (31.5, 1.0)]
 
 
 def telescope(rects):
@@ -355,68 +333,61 @@ def telescope(rects):
     mx, my = ex + 4.25, ey - 8 * 0.18 + 0.38
     rects.append((mx - 0.45, my, 0.9, 0.45, SOCKET))
     for fx in (mx - 2.2, mx, mx + 2.2):
-        n = 14
+        n = 10
         for k in range(n):
             rects.append((lerp(mx, fx, k / n) - 0.12, lerp(my + 0.45, 8.0, k / n), 0.25, (8.0 - my) / n, WOOD))
         rects.append((fx - 0.25, 7.85, 0.5, 0.15, WOOD_DARK))
 
 
 def twinkle(rects, sx, sy, big):
-    """A star: a small dot, or a four-point sparkle with a gold rim."""
-    if big:
-        rects += [(sx - 3 * PX, sy, 7 * PX, PY, STAR_RIM), (sx, sy - 3 * PY, PX, 7 * PY, STAR_RIM),
-                  (sx - PX, sy - PY, 3 * PX, 3 * PY, STAR_RIM), (sx, sy, PX, PY, STAR_MID)]
-    else:
-        rects.append((sx - PX, sy - PY, 2 * PX, 2 * PY, STAR_RIM))
+    """A star of four shapes: a four-point sparkle when bright, a small cross when dim."""
+    arm = 3 if big else 1
+    rects += [(sx - arm * PX, sy, (2 * arm + 1) * PX, PY, STAR_RIM), (sx, sy - arm * PY, PX, (2 * arm + 1) * PY, STAR_RIM),
+              (sx - PX, sy - PY, 3 * PX, 3 * PY, STAR_RIM if big else "#c08a1a"), (sx, sy, PX, PY, STAR_MID if big else STAR_RIM)]
 
 
 def sky(rects, t, all_big=False, clear=None):
     """Twinkling stars and a crescent moon; `clear` is an x range left empty."""
     for i, (sx, sy) in enumerate(STARS):
         if not (clear and clear[0] <= sx <= clear[1]):
-            twinkle(rects, sx, sy, all_big or (t + i * 7) % 14 < 8)
+            twinkle(rects, sx, sy, all_big or (t + i * 7) % 16 < 9)
     cx, cy, r = 2.6, 1.3, 1.5
     rows = 8
     height = r * 2 * 6 / 13
     for i in range(rows):
         dy = -height / 2 + (i + 0.5) * height / rows
         outer = (max(0.0, r * r - (dy * 13 / 6) ** 2)) ** 0.5
-        di = dy + 0.12
-        inner = (max(0.0, (r * 0.85) ** 2 - (di * 13 / 6) ** 2)) ** 0.5
+        inner = (max(0.0, (r * 0.85) ** 2 - ((dy + 0.12) * 13 / 6) ** 2)) ** 0.5
         right = min(cx + outer, cx + 0.8 - inner) if inner > 0 else cx + outer
         if right > cx - outer:
             rects.append((cx - outer, cy + dy - height / rows / 2, right - cx + outer, height / rows + 0.01, STAR_RIM))
             rects.append((cx - outer + 0.17, cy + dy - height / rows / 2, max(0.0, right - cx + outer - 0.34),
-                          height / rows + 0.01, "#f2c94c"))
+                          height / rows + 0.01, GOLD))
 
 
-def shooting_star(front, glyphs, k):
-    """A shooting star crossing the sky, k from 0 to 1."""
+def shooting_star(front, k):
+    """A shooting star gliding across the sky, k from 0 to 1."""
     hx, hy = lerp(39.5, 27.2, k), lerp(0.2, 1.25, k)
     for i in range(9):
-        front.append((hx + 0.3 + i * 0.6, hy + 0.12 - i * 0.04, 0.62, max(0.08, 0.3 - i * 0.03),
-                      ["#fff6c8", "#ffe48a", "#f6d36a", GOLD, GOLD, "#e9be52", "#e0b04a", "#d9a540", "#d39d3a"][i]))
+        if hx + 0.92 + i * 0.6 <= 40:
+            front.append((hx + 0.3 + i * 0.6, hy + 0.12 - i * 0.04, 0.62, max(0.08, 0.3 - i * 0.03),
+                          ["#fff6c8", "#ffe48a", "#f6d36a", GOLD, GOLD, "#e9be52", "#e0b04a", "#d9a540", "#d39d3a"][i]))
     front += [(hx - 0.17, hy - 0.02, 0.6, 0.36, STAR_RIM), (hx, hy + 0.06, 0.3, 0.2, "#fff6c8")]
 
 
 def stars_draw(t, live, p, rects, front, glyphs):
     sky(rects, live)
     telescope(rects)
-    if t < 38 or t >= 84:
-        p.update(right="out", eyes="wink" if t < 38 else "right")
-        if t % 12 < 3 and t < 38:
-            glyphs.append((25.8, 0.1, "✦", STAR_RIM))
-    elif t < 48:
-        p["eyes"] = "up"
-    elif t < 68:
-        p.update(eyes="big", glint=GOLD, mouth_o=50 <= t < 60, left="up" if t >= 56 else "side")
-        if t >= 54:
-            glyphs.append((CX + 6, 0.9, "wow!", DEEP_GOLD))
+    peeking = t < 56 or t >= 88
+    passing = (live // 96) % 3 == 2 and 62 <= t < 73
+    if peeking:
+        p.update(right="out", eyes="wink" if t < 56 or t >= 90 else "right")
     else:
-        p.update(eyes="closed", left="down", right="down")
-        float_hearts(glyphs, t, [(CX + 0.5, 3.0)], start=70)
-    if 46 <= t < 58:
-        shooting_star(front, glyphs, (t - 46) / 11)
+        p.update(eyes="big" if passing else "up", glint=GOLD, blink=t == 78)
+    if peeking and t % 16 < 3:
+        front.append((25.55, 1.0, 0.2, 0.3, "#ffffff"))
+    if passing:
+        shooting_star(front, (t - 62) / 10)
 
 
 def stars_lift(t, base_t, p, rects, front, glyphs):
@@ -424,10 +395,6 @@ def stars_lift(t, base_t, p, rects, front, glyphs):
     telescope(rects)
     p.update(eyes="big", glint=GOLD)
     glyphs.append((CX + 26.5, 2.2, "closer!", DEEP_GOLD))
-
-
-HEART_STARS = [(31.5, 1.0), (32.4, 0.4), (33.6, 0.45), (34.2, 1.2), (33.6, 2.1), (32.5, 2.9), (31.5, 3.5),
-               (30.5, 2.9), (29.4, 2.1), (28.8, 1.2), (29.4, 0.45), (30.6, 0.4), (31.5, 1.0)]
 
 
 def stars_pet(t, base_t, p, rects, front, glyphs):
@@ -443,14 +410,14 @@ def stars_pet(t, base_t, p, rects, front, glyphs):
             front.append((lerp(x0, x1, k / steps) - PX, lerp(y0, y1, k / steps) - PY / 2, 2 * PX, PY, dot))
     for sx, sy in HEART_STARS[:joined + 1]:
         twinkle(front, sx, sy, True)
-    float_hearts(glyphs, t, [(CX + 0.5, 3.0)], start=9)
+    rising(glyphs, t, 9, CX + 0.5, 3.0, "♥", HEART, 16)
 
 
-
-DENT_FADE = [("#cbd8e8", "#93a9c4"), ("#dbe4ef", "#b3c4d8"), ("#ebf0f6", "#d5dfea")]
+DENT, DENT_RIM = "#cbd8e8", "#93a9c4"
 BANK = [(14.4, 8.0), (15.2, 6.1), (16.0, 4.1), (16.9, 2.6), (17.9, 1.55), (19.4, 0.9), (22.0, 0.55),
         (26.0, 0.42), (30.0, 0.48), (34.0, 0.6), (36.4, 0.95), (37.9, 1.6), (39.1, 2.9), (40.6, 5.5)]
 LIE = (18.8, 2.95)
+SWEEP = ["up", "out", "side", "out"]
 
 
 def bank_top(x):
@@ -462,116 +429,72 @@ def bank_top(x):
 
 def snowbank(rects):
     """A deep, rounded drift of snow on the right, outlined and shaded at its foot."""
-    cols = [(14.5 + i * 0.5, bank_top(14.75 + i * 0.5)) for i in range(51)]
-    for x, top in cols:
-        rects.append((x, top, 0.5, 8.0 - top, SNOW))
-        if top < 7.4:
-            rects.append((x, 7.4, 0.5, 0.55, SNOW_SHADE))
+    cols = [(14.5 + i, bank_top(15.0 + i)) for i in range(26)]
+    cols[-1] = (39.5, bank_top(39.75))
     for i, (x, top) in enumerate(cols):
-        rects.append((x, top, 0.5, 0.1, SNOW_EDGE))
+        w = 0.5 if i == len(cols) - 1 else 1.0
+        rects += [(x, top, w, 8.0 - top, SNOW), (x, 7.4, w, 0.55, SNOW_SHADE), (x, top, w, 0.1, SNOW_EDGE)]
         left = cols[i - 1][1] if i else 8.0
-        right = cols[i + 1][1] if i + 1 < len(cols) else top
         if left > top:
             rects.append((x, top, PX, left - top + 0.1, SNOW_EDGE))
+        right = cols[i + 1][1] if i + 1 < len(cols) else top
         if right > top:
-            rects.append((x + 0.5 - PX, top, PX, right - top + 0.1, SNOW_EDGE))
+            rects.append((x + w - PX, top, PX, right - top + 0.1, SNOW_EDGE))
 
 
-def dent(rects, x0, y0, wings, fade=0):
-    """The hollow he leaves in the drift: his body and beanie, a skirt, and two feathered wings."""
-    fill, rim = DENT_FADE[fade]
+def dent(rects, x0, y0):
+    """The angel he has made in the drift: his body and beanie, a skirt, and two feathered wings."""
     shapes = [(x0 + 2.6, y0 - 0.15, 12.8, 4.3), (x0 + 4.6, y0 - 1.65, 8.8, 1.6), (x0 + 7.8, y0 - 2.35, 2.4, 0.8)]
-    for j in range(4):
-        w = 11 + j * 1.6
-        shapes.append((x0 + 9 - w / 2, y0 + 4.1 + j * 0.24, w, 0.25))
+    for j in range(3):
+        w = 11 + j * 2.2
+        shapes.append((x0 + 9 - w / 2, y0 + 4.1 + j * 0.32, w, 0.33))
     lines = []
-    if wings > 0:
-        rx, ry, n = wings, wings * 0.88, 16
-        for side in (-1, 1):
-            px, py = x0 + (2.8 if side < 0 else 15.2), y0 + 2.8
-            for i in range(n):
-                dy = (i + 0.5) * ry / n
-                half = rx * math.sqrt(max(0.0, 1 - (dy / ry) ** 2)) - (0.35 if (i // 2) % 2 else 0)
-                if half > 0:
-                    shapes.append((px - half if side < 0 else px, py - (i + 1) * ry / n, half, ry / n + 0.01))
-            for a in (0.45, 1.0):
-                for r in range(4, 10):
-                    k = r / 11
-                    lines.append((px + side * math.cos(a) * rx * k - 0.17, py - math.sin(a) * ry * k - 0.08))
+    rx, ry, n = 5.0, 4.4, 10
+    for side in (-1, 1):
+        px, py = x0 + (2.8 if side < 0 else 15.2), y0 + 2.8
+        for i in range(n):
+            dy = (i + 0.5) * ry / n
+            half = rx * math.sqrt(max(0.0, 1 - (dy / ry) ** 2)) - (0.35 if i % 2 else 0)
+            shapes.append((px - half if side < 0 else px, py - (i + 1) * ry / n, half, ry / n + 0.01))
+        for a in (0.45, 1.0):
+            for r in range(4, 10, 2):
+                k = r / 11
+                lines.append((px + side * math.cos(a) * rx * k - 0.17, py - math.sin(a) * ry * k - 0.08))
     for x, y, w, h in shapes:
-        rects.append((x - PX, y - PY, w + 2 * PX, h + 2 * PY, rim))
+        rects.append((x - PX, y - PY, w + 2 * PX, h + 2 * PY, DENT_RIM))
     for x, y, w, h in shapes:
-        rects.append((x, y, w, h, fill))
+        rects.append((x, y, w, h, DENT))
     for x, y in lines:
-        rects.append((x, y, 0.34, 0.15, rim))
+        rects.append((x, y, 0.34, 0.15, DENT_RIM))
 
 
-def halo(rects, cx, cy):
-    rects += [(cx - 1.2, cy, 2.4, 0.1, DEEP_GOLD), (cx - 1.2, cy + 0.4, 2.4, 0.1, DEEP_GOLD),
-              (cx - 1.55, cy + 0.08, 0.36, 0.34, DEEP_GOLD), (cx + 1.2, cy + 0.08, 0.36, 0.34, DEEP_GOLD)]
-
-
-def angel_at(t):
-    """Where he is at tick t: x, y and what he is doing."""
-    if t < 8:
-        return CX, CY, "look"
-    if t < 26:
-        return lerp(CX, LIE[0], (t - 8) / 18), CY, "walk"
-    if t < 30:
-        return LIE[0], LIE[1], "flop"
-    if t < 62:
-        return LIE[0], LIE[1], "sweep"
-    if t < 72:
-        k = (t - 62) / 10
-        return lerp(LIE[0], CX, k), CY - math.sin(math.pi * k) * 0.7, "hop"
-    return CX, CY, "admire"
+def halo(rects, cx, cy, colour):
+    rects += [(cx - 1.2, cy, 2.4, 0.1, colour), (cx - 1.2, cy + 0.4, 2.4, 0.1, colour),
+              (cx - 1.55, cy + 0.08, 0.36, 0.34, colour), (cx + 1.2, cy + 0.08, 0.36, 0.34, colour)]
 
 
 def angel_scene(rects, t):
-    """The drift and, once he has lain in it, the angel he made (snowed over again at the end)."""
+    """The drift with his snow angel in it and a little halo above."""
     snow_ground(rects)
     snowbank(rects)
-    if 28 <= t < 108:
-        wings = 1.2 + 3.8 * min(1.0, max(0.0, (t - 30) / 30))
-        dent(rects, LIE[0], LIE[1], wings, 0 if t < 98 else 1 if t < 103 else 2)
-        if 76 <= t < 98:
-            halo(rects, LIE[0] + 9, 0.0)
+    dent(rects, *LIE)
+    halo(rects, LIE[0] + 9, 0.05, GOLD if (t // 8) % 3 == 0 else DEEP_GOLD)
 
 
 def angel_draw(t, live, p, rects, front, glyphs):
     angel_scene(rects, t)
-    x, y, what = angel_at(t)
-    p.update(x=x, y=y, hat=True)
-    if what == "look":
-        p.update(eyes="right", blink=t == 4)
-    elif what == "walk":
-        p.update(eyes="right", legs="stepA" if (t // 2) % 2 else "stepB")
-    elif what == "flop":
-        p.update(squish=t < 28, eyes="closed")
-        puff(front, x + 9, y + 2.2, (t - 26) / 3)
-        glyphs.append((CX + 2, 1.0, "flump!", WORD_BLUE))
-    elif what == "sweep":
-        up = ((t - 30) // 3) % 2 == 0
-        p.update(eyes="happy", left="up" if up else "side", right="up" if up else "side",
-                 legs="dangleA" if up else "stand")
-        if (t - 30) % 3 < 2:
-            for fx, fy in (((x + 1.0, y - 0.6), (x + 17.0, y - 0.6)) if up else ((x + 0.3, y + 2.3), (x + 17.7, y + 2.3))):
-                flake(front, fx, fy - (t - 30) % 3 * 0.25, big=True)
-        if t < 36:
-            glyphs.append((CX + 2, 1.0, "flump!", WORD_BLUE))
-    elif what == "hop":
-        p.update(eyes="left", left="up", right="up")
-    else:
-        p.update(eyes="right" if t < 78 else "happy" if t < 96 else "up", blink=t == 102)
-        if 78 <= t < 94:
-            glyphs.append((CX - 0.5, 0.0, "ta-da!", WORD_BLUE))
-            if t % 4 < 2:
-                glyphs.append((LIE[0] + 11.4, 0.0, "✦", DEEP_GOLD))
-    if t >= 94:
-        for i in range(min(14, (t - 94) * 2, (110 - t) * 2)):
-            fx = 15.5 + (mix(i * 31) % 240) / 10
-            fy = 0.3 + ((t - 94) * 0.45 + (mix(i * 17) % 80) / 10) % 7.4
-            flake(front, fx, fy)
+    arms = SWEEP[(t // 6) % 4]
+    p.update(x=LIE[0], y=LIE[1], hat=True, left=arms, right=arms,
+             legs="dangleA" if arms == "side" else "stand", eyes="happy" if 24 <= t < 40 else "closed")
+    snowfall(front, t, 72, 10, 1.0, 39.0, seed=3)
+    if t % 6 < 2:
+        x, y = LIE
+        spots = {"up": ((x + 1.6, y - 0.8), (x + 16.4, y - 0.8)), "out": ((x - 0.4, y + 1.0), (x + 18.4, y + 1.0)),
+                 "side": ((x + 0.6, y + 2.9), (x + 17.4, y + 2.9))}[arms]
+        for fx, fy in spots:
+            flake(front, fx, fy - (t % 6) * 0.2)
+    if (live // 72) % 2:
+        rising(glyphs, t, 44, CX + 2, 2.8, "♥", HEART)
 
 
 def angel_lift(t, base_t, p, rects, front, glyphs):
@@ -587,15 +510,13 @@ def angel_lift(t, base_t, p, rects, front, glyphs):
 
 def angel_pet(t, base_t, p, rects, front, glyphs):
     angel_scene(rects, base_t)
-    x, y, what = angel_at(base_t)
-    p.update(x=x, y=y, hat=True, eyes="closed" if t < 10 else "happy")
+    p.update(x=LIE[0], y=LIE[1], hat=True, eyes="closed" if t < 10 else "happy")
     if t < 8:
         p.update(squish=True, legs="tuck", left="out", right="out")
-        puff(front, x + 9, y + 2.4, t / 5, n=10)
+        puff(front, LIE[0] + 9, LIE[1] + 2.4, t / 5, n=10)
     if 2 <= t < 14:
-        glyphs.append((CX + 1 if x > 10 else CX - 0.5, 1.0 if x > 10 else 0.0, "poof!", WORD_BLUE))
-    float_hearts(glyphs, t, [(x + 17.5 if x < 10 else x - 1.5, 3.2)], start=10)
-
+        glyphs.append((CX + 1, 1.0, "poof!", WORD_BLUE))
+    rising(glyphs, t, 10, CX + 2, 3.0, "♥", HEART, 15)
 
 
 ICE_FILL, ICE_RIM, ICE_DEEP, ICE_SHINE = "#a9d3f2", "#7fb3e0", "#5b8fc4", "#e6f3fc"
@@ -614,7 +535,7 @@ def mound(rects, x0, x1, top):
 
 
 def pond(rects):
-    """A frozen pond along the floor, a snow heap at each end and a little pine on the right."""
+    """A frozen pond along the floor, a snow heap and a little pine on the right."""
     rects += [(1.4, 7.75, 33.4, 1.2, ICE_RIM), (0.9, 8.0, 34.4, 0.75, ICE_RIM),
               (1.6, 7.85, 33.0, 1.0, ICE_FILL), (1.1, 8.05, 34.0, 0.6, ICE_FILL),
               (1.6, 8.75, 33.0, 0.1, ICE_DEEP)]
@@ -637,70 +558,49 @@ def skates(front, p, facing=1):
 
 
 def scarf(front, p, trail, t):
-    """A green-and-cream striped scarf; its tail streams the way `trail` says (-1 left, 1 right, 0 hangs)."""
+    """A green-and-cream striped scarf whose tail streams out behind him (trail -1 left, 1 right)."""
     x, s = p["x"], 0.75 if p.get("squish") else 0
     y = p["y"] + (0.6 if p["legs"] == "tuck" else 0) + s
     left, width = x + 3 - (1 if s else 0), 12 + (2 if s else 0)
     for k in range(width):
         front.append((left + k, y + 2.55 - s / 2, 1, 0.5, SCARF[k % 2]))
-    if trail == 0:
-        for k in range(2):
-            front.append((x + 4.0, y + 3.0 + k * 0.5, 0.9, 0.5, SCARF[(k + 1) % 2]))
-        front.append((x + 4.05, y + 4.0, 0.8, 0.12, SCARF[1]))
-    else:
-        start = left - 1.0 if trail < 0 else left + width
-        for k in range(3):
-            wave = 0.14 * math.sin(t * 1.3 + k * 1.4)
-            front.append((start + trail * k * 0.95, y + 2.62 + k * 0.1 + wave, 1.05, 0.44, SCARF[k % 2]))
-        tip = start + trail * 3 * 0.95 + (0.9 if trail < 0 else 0)
-        for k in range(3):
-            front.append((tip + (k * 0.34 * trail), y + 2.95 + 0.14 * math.sin(t * 1.3 + 4.2), PX, 0.2, SCARF[1]))
+    start = left - 1.0 if trail < 0 else left + width
+    for k in range(3):
+        front.append((start + trail * k * 0.95, y + 2.62 + k * 0.1 + 0.14 * math.sin(t * 0.7 + k * 1.4), 1.05, 0.44,
+                       SCARF[k % 2]))
+    tip = start + trail * 3 * 0.95 + (0.9 if trail < 0 else 0)
+    for k in range(3):
+        front.append((tip + k * 0.34 * trail, y + 2.95 + 0.14 * math.sin(t * 0.7 + 4.2), PX, 0.2, SCARF[1]))
 
 
-def skate_at(t):
-    """x and what he is doing at tick t."""
-    if t < 26:
-        return lerp(2.0, 17.0, ease(t / 26)), "right"
-    if t < 42:
-        return 17.0, "spin"
-    if t < 46:
-        return 17.0, "tada"
-    if t < 72:
-        return lerp(17.0, 2.0, ease((t - 46) / 26)), "left"
-    return 2.0, "rest"
+def glide(t):
+    """His x on the pond at tick t, which way he faces, and how fast he is going (0 to 1)."""
+    if t < 44:
+        k = t / 44
+        return lerp(2.0, 17.0, ease(k)), 1, math.sin(math.pi * k)
+    if t < 48:
+        return 17.0, 1, 0.0
+    if t < 92:
+        k = (t - 48) / 44
+        return lerp(17.0, 2.0, ease(k)), -1, math.sin(math.pi * k)
+    return 2.0, -1, 0.0
 
 
 def skate_draw(t, live, p, rects, front, glyphs):
     pond(rects)
-    x, what = skate_at(t)
-    p.update(x=x, hat=True)
-    trail, facing = 0, 1
-    if what in ("right", "left"):
-        facing = 1 if what == "right" else -1
-        trail = -facing
-        p.update(eyes=what, left="out", right="out", legs=["stepA", "stand", "stepB", "stand"][(t // 4) % 4])
-        if p["legs"] != "stand":
-            fx = x + (2.6 if facing > 0 else 15.2)
-            for i in range(3):
-                front.append((fx - facing * i * 0.45, 7.95 - i * 0.12 - (t % 2) * 0.1, 0.3, 0.12, ICE_RIM))
-    elif what == "spin":
-        k = (t // 2) % 4
-        p.update(eyes=["right", "back", "left", "open"][k], left=["out", "up", "up", "up"][k],
-                 right=["up", "up", "out", "up"][k])
-        trail = 1 if k < 2 else -1
-        for i in range(3):
-            off = ((t + i * 3) % 6) * 0.15
-            front += [(x + 0.2, CY + 0.6 + i * 1.3 + off, 1.1, 0.1, ICE_RIM),
-                      (x + 16.8, CY + 1.2 + i * 1.3 - off, 1.1, 0.1, ICE_RIM)]
-        for i in range(4):
-            front.append((x + 3 + i * 3.5 + (t % 2) * 0.4, 7.7 - (i % 2) * 0.2, 0.3, 0.12, ICE_SHINE))
-    elif what == "tada":
-        p.update(eyes="happy", left="up", right="up")
-        glyphs += [(x + 0.2, 1.2, "✦", DEEP_GOLD), (x + 17.0, 1.0, "✦", DEEP_GOLD)]
-    else:
-        p.update(blink=t == 76)
+    x, facing, speed = glide(t)
+    pushing = speed > 0.45
+    p.update(x=x, hat=True, eyes=("right" if facing > 0 else "left") if speed > 0.1 else "open",
+             left="out" if speed > 0.1 else "side", right="out" if speed > 0.1 else "side",
+             legs=["stepA", "stand", "stepB", "stand"][(t // 5) % 4] if pushing else "stand", blink=t in (46, 94))
     skates(front, p, facing)
-    scarf(front, p, trail, t)
+    scarf(front, p, -facing, t)
+    if pushing and p["legs"] != "stand":
+        fx = x + (2.6 if facing > 0 else 15.2)
+        for i in range(2):
+            front.append((fx - facing * i * 0.5, 7.95 - i * 0.12, 0.3, 0.12, ICE_RIM))
+    if (live // 96) % 2:
+        rising(glyphs, t, 20, x + 17.4 if facing > 0 else x - 1.2, 3.0, "♪", NOTE, 12)
 
 
 def skate_lift(t, base_t, p, rects, front, glyphs):
@@ -713,14 +613,14 @@ def skate_lift(t, base_t, p, rects, front, glyphs):
 
 def skate_pet(t, base_t, p, rects, front, glyphs):
     pond(rects)
-    x, _ = skate_at(base_t)
+    x, facing, _ = glide(base_t)
     if t < 4:
         p.update(x=x + t * 0.2, legs="stepA", left="up", right="up", eyes="wide")
     else:
         p.update(x=x + 0.8, legs="tuck", squish=t < 8, eyes="closed" if t < 18 else "happy")
     p["hat"] = True
-    skates(front, p)
-    scarf(front, p, 0, t)
+    skates(front, p, facing)
+    scarf(front, p, -facing, t)
     if 6 <= t < 18:
         for i in range(3):
             a = t * 0.7 + i * 2 * math.pi / 3
@@ -728,8 +628,7 @@ def skate_pet(t, base_t, p, rects, front, glyphs):
     side = p["x"] + 17.5 if p["x"] < 12 else p["x"] - 5.5
     if 4 <= t < 14:
         glyphs.append((side, 1.2, "oops!", WORD_BLUE))
-    float_hearts(glyphs, t, [(side + 1, 3.2)], start=10)
-
+    rising(glyphs, t, 10, side + 1, 3.2, "♥", HEART, 15)
 
 
 PENGUIN_INK = {"N": "#46597d", "n": "#7088b0", "W": "#f5f8fc", "e": "#b9c3cf", "k": EYE, "O": CARROT,
@@ -749,22 +648,15 @@ PENGUIN = ["......NNNN......",
            "..NNWWWWWWWWNN..",
            "...NNWWWWWWNN...",
            "....NNNNNNNN...."]
-SLIDE = ["..........nNNN......",
-         "......NNNNNNNNNN....",
-         "...NNNNNNNNNNNNNNN..",
-         "OONNNNNNNNNNNNNWWkN.",
-         "OONNNNNNNNNNNNWWWWOO",
-         "...NWWWWWWWWWWWWpWOO",
-         "....WWWWWWWWWWWWWW..",
-         "......eeeeeeeeee...."]
 FLIPPERS = {"down": [(1, 8, 1, 4), (0, 10, 1, 3)],
             "out": [(0, 8, 2, 1), (-2, 7, 2, 1)],
             "up": [(1, 4, 1, 5), (0, 2, 1, 4)],
-            "five": [(1, 6, 1, 3), (0, 4, 1, 3), (-1, 2, 1, 3)]}
+            "hand": [(0, 7, 2, 2), (-1, 6, 2, 1)]}
+BUDDY = 20.3
 
 
-def penguin(out, x, feet, left="down", right="down", step=0):
-    """A little penguin facing us, x its left edge; flippers 'down', 'out', 'up' or 'five'."""
+def penguin(out, x, feet, left="down", right="down"):
+    """A little penguin facing us, x its left edge; flippers 'down', 'out', 'up' or 'hand'."""
     top = feet - 16 * DY
     sprite(out, x, top, PENGUIN, PENGUIN_INK)
     for side, kind in ((-1, left), (1, right)):
@@ -772,128 +664,51 @@ def penguin(out, x, feet, left="down", right="down", step=0):
             if side > 0:
                 c = 16 - c - w
             out.append((x + c * DX, top + r * DY, w * DX, h * DY, PENGUIN_INK["N"]))
-    out += [(x + 4 * DX, top + (15 - (step == 1)) * DY, 3 * DX, DY, CARROT),
-            (x + 9 * DX, top + (15 - (step == 2)) * DY, 3 * DX, DY, CARROT)]
-
-
-def penguin_at(t):
-    """x, feet y and what the penguin is doing at tick t."""
-    if t < 22:
-        return lerp(41.0, 22.0, t / 22), 8.0, "waddle"
-    if t < 30:
-        return 22.0, 8.0, "flap"
-    if t < 36:
-        return lerp(22.0, 19.3, (t - 30) / 6), 8.0, "waddle"
-    if t < 44:
-        return 19.3, 8.0 - (0.55 if 37 <= t < 41 else 0), "five"
-    if t < 56:
-        return 19.3, 8.0 - [0, 0.5, 0.8, 0.5, 0, 0][(t - 44) % 6], "hop"
-    if t < 60:
-        return 19.3, 8.0, "flop"
-    if t < 82:
-        return lerp(19.3, 42.0, ((t - 60) / 22) ** 1.2), 8.0, "slide"
-    return 50.0, 8.0, "gone"
-
-
-def slide_x(t):
-    """Where Clawd is while and after he slides along beside the penguin."""
-    if 60 <= t < 80:
-        return CX + 6 * ease(min(1.0, (t - 60) / 12))
-    if 80 <= t < 92:
-        return CX + 6
-    if t >= 92:
-        return CX + 6 * (100 - t) / 8
-    return CX
-
-
-def draw_penguin(front, t, x, feet, what):
-    if what == "waddle":
-        penguin(front, x + (DX / 2 if (t // 2) % 2 else -DX / 2), feet, "out" if (t // 2) % 2 else "down",
-                "down" if (t // 2) % 2 else "out", 1 + (t // 2) % 2)
-    elif what in ("flap", "hop"):
-        wing = "up" if t % 2 else "out"
-        penguin(front, x, feet, wing, wing)
-    elif what == "five":
-        penguin(front, x, feet, "five" if t >= 37 else "up", "down")
-    elif what in ("flop", "slide"):
-        sprite(front, x, feet - 8 * DY + 0.05, SLIDE, PENGUIN_INK)
-        if what == "slide":
-            for i in range(3):
-                flake(front, x - 0.4 - i * 0.7, feet - 0.3 - ((t + i) % 3) * 0.15)
+    out += [(x + 4 * DX, top + 15 * DY, 3 * DX, DY, CARROT), (x + 9 * DX, top + 15 * DY, 3 * DX, DY, CARROT)]
 
 
 def penguin_draw(t, live, p, rects, front, glyphs):
     snow_ground(rects)
-    x, feet, what = penguin_at(t)
-    p["hat"] = True
-    if t < 4:
-        pass
-    elif t < 22 or 30 <= t < 36:
-        p["eyes"] = "right"
-    elif t < 30:
-        p.update(eyes="happy", right="up" if (t // 2) % 2 else "out")
-        glyphs.append((CX + 17.2, 1.4, "hi!", BODY))
-    elif t < 44:
-        p.update(eyes="happy" if t >= 37 else "right", right="hold")
-        if 37 <= t < 41:
-            glyphs.append((18.3, 3.0, "✦", DEEP_GOLD))
-            front += [(17.9, 4.55, 0.6, 0.1, DEEP_GOLD), (19.5, 4.55, 0.6, 0.1, DEEP_GOLD),
-                      (18.95, 4.15, PX, 0.3, DEEP_GOLD), (17.95, 4.15, PX, 0.2, DEEP_GOLD), (19.9, 4.15, PX, 0.2, DEEP_GOLD)]
-        if t >= 38:
-            glyphs.append((25.4, 4.4, "yay!", WORD_BLUE))
-    elif t < 56:
-        p.update(eyes="happy", left="up", right="up",
-                 y=CY - [0, 0.5, 0.8, 0.5, 0, 0][(t - 41) % 6])
-        float_hearts(glyphs, t, [(CX + 17, 3.0)], start=46)
-    elif t < 60:
-        p.update(eyes="right")
-        puff(front, 22.6, 7.5, (t - 56) / 4, n=6, rx=3.8, ry=0.9)
-    elif t < 80:
-        p.update(x=slide_x(t), squish=True, legs="tuck", eyes="happy" if t < 72 else "closed")
-        if t < 72:
-            for i in range(3):
-                flake(front, p["x"] + 17 + i * 0.6, 7.6 - ((t + i) % 3) * 0.2)
-    elif t < 92:
-        p.update(x=slide_x(t), eyes="happy", right="up" if (t // 2) % 2 else "out")
-        glyphs.append((CX + 23, 1.4, "bye!", BODY))
-    else:
-        p.update(x=slide_x(t), eyes="left", legs="stepA" if (t // 2) % 2 else "stepB")
-    if what != "gone":
-        draw_penguin(front, t, x, feet, what)
+    sway = wave(t, 40, 0.34)
+    flapping = 50 <= t < 58
+    p.update(x=CX + sway, hat=True, right="type", blink=t == 10,
+             eyes="right" if t < 20 or 48 <= t < 64 else "happy")
+    penguin(front, BUDDY + sway, 8.0, "hand", ("up" if t % 4 < 2 else "out") if flapping else "down")
+    snowfall(front, t, 80, 8, 1.0, 39.0, seed=11)
+    if t in (30, 31, 70):
+        top = 8.0 - 16 * DY
+        front += [(BUDDY + sway + c * DX, top + 5 * DY, DX, DY, PENGUIN_INK["W"]) for c in (5, 10)]
+    if (live // 80) % 2 == 0:
+        rising(glyphs, t, 24, 19.0, 3.6, "♥", HEART)
 
 
 def penguin_lift(t, base_t, p, rects, front, glyphs):
     snow_ground(rects)
-    x, _, what = penguin_at(base_t)
-    x = x if what not in ("slide", "gone") and x < 30 else 21.0
     p.update(hat=True, eyes="right", right="out")
     wing = "up" if t % 2 else "out"
-    penguin(front, x, 8.0 - [0, 0.5, 0.8, 0.5][t % 4], wing, wing)
+    penguin(front, 21.0, 8.0 - [0, 0.5, 0.8, 0.5][t % 4], wing, wing)
     glyphs.append((CX + 17.5, 0.4, "buddy!", WORD_BLUE))
 
 
 def penguin_pet(t, base_t, p, rects, front, glyphs):
     snow_ground(rects)
-    x, _, what = penguin_at(base_t)
-    p.update(x=slide_x(base_t), hat=True, eyes="happy", squish=t in (2, 3))
-    x = x if what not in ("slide", "gone") and x < 30 else max(21.0, p["x"] + 18.5)
+    p.update(hat=True, eyes="happy", squish=t in (2, 3))
     wing = "up" if t % 2 else "down"
     hop = [0, 0.4, 0.7, 0.4, 0, 0, 0.4, 0.7, 0.4, 0]
-    penguin(front, x, 8.0 - (hop[t] if t < len(hop) else 0), wing, wing)
+    penguin(front, BUDDY + 0.4, 8.0 - (hop[t] if t < len(hop) else 0), wing, wing)
     if t < 20:
-        glyphs.append((x + 2.0, 4.0 - t * 0.12, "♥", HEART))
-    float_hearts(glyphs, t, [(p["x"] + 0.5 if p["x"] > 3 else CX + 0.5, 3.0)], start=8)
-
+        glyphs.append((BUDDY + 2.4, 4.0 - t * 0.12, "♥", HEART))
+    rising(glyphs, t, 8, CX + 0.5, 3.0, "♥", HEART, 16)
 
 
 DOOR_DARK, DOOR_FLOOR = "#2a3850", "#3a4c6e"
 DOOR = (24.8, 34.2, 5.24)
 ROWS = [(6.62, 9.95, 2, 0.5), (5.24, 9.55, 2, 0.4), (3.86, 8.7, 5, 0), (2.48, 7.24, 4, 0), (1.1, 4.62, 3, 0)]
-PEEK = (20.5, 4.75)
+PEEK = (20.5, 4.45)
 
 
 def igloo_blocks():
-    """The igloo's blocks in building order: (x, y, w, h, rounded corner -1 left / 1 right / 0)."""
+    """The igloo's blocks: (x, y, w, h, rounded corner -1 left / 1 right / 0)."""
     out = []
     for top, half, n, first in ROWS:
         left, right = 29.5 - half, 29.5 + half
@@ -911,7 +726,6 @@ def igloo_blocks():
 
 
 BLOCKS = igloo_blocks()
-EVERY = 4.2
 
 
 def block(out, x, y, w, h, corner=0):
@@ -930,14 +744,10 @@ def block(out, x, y, w, h, corner=0):
     out.append((x + PX + (cw if corner < 0 else 0), y + h - 0.27, w - 2 * PX - cw, 0.16, SNOW_SHADE))
 
 
-def igloo(out, placed):
-    """The igloo with its first `placed` blocks; the doorway goes dark once it has a roof."""
-    if placed >= 13:
-        out += [(DOOR[0] + 0.3, DOOR[2], DOOR[1] - DOOR[0] - 0.6, 8 - DOOR[2], DOOR_DARK),
-                (DOOR[0], DOOR[2] + 0.3, DOOR[1] - DOOR[0], 7.7 - DOOR[2], DOOR_DARK),
-                (DOOR[0], 6.9, DOOR[1] - DOOR[0], 1.1, DOOR_FLOOR)]
-    for b in BLOCKS[:placed]:
-        block(out, *b)
+def doorway(rects):
+    rects += [(DOOR[0] + 0.3, DOOR[2], DOOR[1] - DOOR[0] - 0.6, 8 - DOOR[2], DOOR_DARK),
+              (DOOR[0], DOOR[2] + 0.3, DOOR[1] - DOOR[0], 7.7 - DOOR[2], DOOR_DARK),
+              (DOOR[0], 6.9, DOOR[1] - DOOR[0], 1.1, DOOR_FLOOR)]
 
 
 def sill(out):
@@ -950,19 +760,15 @@ def sill(out):
     out += [(25.2, 8.5, 2.0, 0.09, SNOW_SHADE), (31.4, 8.3, 2.2, 0.09, SNOW_SHADE)]
 
 
-def sill_paws(front):
+def sill_paws(front, lift=0.0):
     for px in (25.7, 31.8):
-        front += [(px - PX, 6.95 - PY, 1.5 + 2 * PX, 0.5 + 2 * PY, TOE), (px, 6.95, 1.5, 0.5, BODY),
-                  (px + 0.5, 7.2, PX, 0.25, TOE), (px + 1.0, 7.2, PX, 0.25, TOE)]
-
-
-def placed_at(t):
-    return max(0, min(len(BLOCKS), int((t - 4) // EVERY) + 1)) if t >= 4 else 0
+        front += [(px - PX, 6.95 - PY - lift, 1.5 + 2 * PX, 0.5 + 2 * PY, TOE), (px, 6.95 - lift, 1.5, 0.5, BODY),
+                  (px + 0.5, 7.2 - lift, PX, 0.25, TOE), (px + 1.0, 7.2 - lift, PX, 0.25, TOE)]
 
 
 def inside(rects, front):
-    """The finished igloo drawn round him, so only the doorway shows him."""
-    igloo(rects, len(BLOCKS))
+    """The igloo drawn round him, so only the doorway shows him."""
+    doorway(rects)
     for gx, dash in ((23.2, (23.2, 8.65, 1.2)), (34.6, (35.0, 8.7, 0.9))):
         front += [(gx, 7.95, 1.2, 1.05, SNOW), (gx, 7.9, 1.2, 0.09, SNOW_EDGE), (*dash, 0.09, SNOW_EDGE)]
     for b in BLOCKS:
@@ -970,108 +776,74 @@ def inside(rects, front):
     sill(front)
 
 
+def breath(front, k):
+    """A little cloud of warm breath rising out of the doorway, k from 0 to 1."""
+    x, y = 28.8 + k * 1.8, 6.9 - k * 2.6
+    size = 1.0 - 0.4 * k
+    blobs = [(0.0, 0.0), (0.5 * size, -0.16 * size), (1.0 * size, 0.0)]
+    for bx, by in blobs:
+        front.append((x + bx - PX, y + by - PY, 0.6 * size + 2 * PX, 0.32 * size + 2 * PY, SNOW_EDGE))
+    for bx, by in blobs:
+        front.append((x + bx, y + by, 0.6 * size, 0.32 * size, "#eef3f9"))
+
+
 def igloo_draw(t, live, p, rects, front, glyphs):
     snow_ground(rects)
-    p["hat"] = True
-    if t < 94:
-        placed = placed_at(t)
-        igloo(rects, placed)
-        sill(rects)
-        if placed < len(BLOCKS):
-            nx, ny, nw, nh, _ = BLOCKS[placed]
-            left = 4 + placed * EVERY - t
-            hx, hy = CX + 15.3, CY + 0.85
-            if left > 2.6:
-                p["right"] = "hold"
-                block(front, hx, hy, 3.0, 1.15)
-            else:
-                k = 1 - left / 2.6
-                p["right"] = "out"
-                block(front, lerp(hx, nx, k), lerp(hy, ny, k) - math.sin(math.pi * k) * 1.4,
-                      lerp(3.0, nw, k), lerp(1.15, nh, k))
-            p.update(eyes="right", blink=t in (30, 61))
-        else:
-            p.update(eyes="happy", left="up", right="up")
-            if t % 4 < 2:
-                glyphs.append((29.0, 0.0, "✦", DEEP_GOLD))
-            glyphs.append((CX + 17, 3.2 - (t - 84) * 0.28, "♥", HEART))
-        return
-    if t < 102:
-        igloo(rects, len(BLOCKS))
-        sill(rects)
-        p.update(x=lerp(CX, PEEK[0], (t - 94) / 8), eyes="right", legs="stepA" if (t // 2) % 2 else "stepB")
-        return
     inside(rects, front)
-    if t < 106:
-        y = lerp(CY, 7.9, (t - 102) / 4)
-    elif t < 110:
-        y = 7.9
-    else:
-        y = lerp(7.9, PEEK[1], ease((t - 110) / 6))
-    p.update(x=PEEK[0], y=y, left="none", right="none")
-    if t < 116:
-        p["eyes"] = "up" if t >= 110 else "closed"
-        return
-    p.update(eyes=["open", "left", "open", "right", "happy", "open"][(live // 12) % 6], blink=live % 37 == 0)
+    looks = ["open", "down", "open", "happy", "happy", "open"]
+    p.update(x=PEEK[0], y=PEEK[1], hat=True, left="none", right="none",
+             eyes=looks[min(5, t // 14)], blink=t in (8, 30, 70))
     sill_paws(front)
-    float_hearts(glyphs, live % 90, [(35.6, 4.4)], start=60)
+    snowfall(front, t, 84, 10, 1.0, 39.0, seed=7)
+    for start in (18, 60):
+        if start <= t < start + 14:
+            breath(front, (t - start) / 14)
+    if (live // 84) % 2:
+        rising(glyphs, t, 46, 35.6, 4.4, "♥", HEART)
 
 
 def igloo_lift(t, base_t, p, rects, front, glyphs):
     snow_ground(rects)
-    igloo(rects, placed_at(base_t))
+    doorway(rects)
+    for b in BLOCKS:
+        block(rects, *b)
     sill(rects)
     p.update(hat=True, eyes="squint" if t % 10 < 7 else "open")
-    block(front, CX + 14.2, CY - 1.7, 3.0, 1.15)
-    glyphs.append((CX + 18.5, 0.0, "my igloo!", WORD_BLUE))
+    glyphs.append((CX + 14.6, 0.0, "my igloo!", WORD_BLUE))
 
 
 def igloo_pet(t, base_t, p, rects, front, glyphs):
+    """A click: peekaboo, both paws over his eyes, then out again."""
     snow_ground(rects)
-    if base_t >= 102:
-        inside(rects, front)
-        if t < 4:
-            y = lerp(PEEK[1], 7.9, t / 4)
-        elif t < 9:
-            y = 7.9
-        elif t < 12:
-            y = lerp(7.9, PEEK[1] - 0.3, (t - 9) / 3)
-        else:
-            y = PEEK[1]
-        p.update(x=PEEK[0], y=y, hat=True, left="none", right="none", eyes="happy" if t >= 12 else "closed")
-        if t >= 12:
-            sill_paws(front)
-        if 11 <= t < 22:
-            glyphs.append((14.5, 3.4, "boo!", WORD_BLUE))
-        float_hearts(glyphs, t, [(36.4, 4.4)], start=10)
-        return
-    placed = placed_at(base_t)
-    igloo(rects, placed)
-    sill(rects)
-    x = CX if base_t < 94 else lerp(CX, PEEK[0], (base_t - 94) / 8)
-    p.update(x=x, hat=True, eyes="happy", right="out" if (t // 3) % 2 else "side")
-    for i in range(3):
-        if (t + i * 3) % 8 < 4 and placed:
-            bx, by, bw, bh, _ = BLOCKS[mix(i * 5 + 1) % placed]
-            glyphs.append((bx + bw / 2 - 0.5, by - 0.2, "✦", DEEP_GOLD))
-    float_hearts(glyphs, t, [(x + 17, 3.2)], start=6)
+    inside(rects, front)
+    hiding = t < 10
+    p.update(x=PEEK[0], y=PEEK[1], hat=True, left="none", right="none", eyes="closed" if hiding else "happy")
+    if hiding:
+        for ex in (PEEK[0] + 4.6, PEEK[0] + 11.6):
+            front += [(ex - PX, PEEK[1] + 0.9 - PY, 1.8 + 2 * PX, 1.1 + 2 * PY, TOE), (ex, PEEK[1] + 0.9, 1.8, 1.1, BODY),
+                      (ex + 0.6, PEEK[1] + 0.9, PX, 0.35, TOE), (ex + 1.2, PEEK[1] + 0.9, PX, 0.35, TOE)]
+    else:
+        sill_paws(front)
+    if 10 <= t < 22:
+        glyphs.append((9.0, 3.4, "peekaboo!", WORD_BLUE))
+    rising(glyphs, t, 12, 35.6, 4.4, "♥", HEART, 14)
 
 
 SCENES = [
-    {"key": "cute_bird", "label": "Feeding a robin", "group": "Cute", "cycle": 100,
+    {"key": "cute_bird", "label": "A robin on his paw", "group": "Cute", "cycle": 72,
      "draw": bird_draw, "lift": bird_lift, "pet": bird_pet},
     {"key": "cute_teddy", "label": "Hugging his teddy", "group": "Cute", "cycle": 64,
      "draw": teddy_draw, "lift": teddy_lift, "pet": teddy_pet},
     {"key": "cute_balloon", "label": "Holding a heart balloon", "group": "Cute", "cycle": 60,
      "draw": balloon_draw, "lift": balloon_lift, "pet": balloon_pet},
-    {"key": "cute_stars", "label": "Stargazing", "group": "Cute", "cycle": 90,
+    {"key": "cute_stars", "label": "Stargazing", "group": "Cute", "cycle": 96,
      "draw": stars_draw, "lift": stars_lift, "pet": stars_pet},
-    {"key": "winter_angel", "label": "Making a snow angel", "group": "Winter fun", "cycle": 110,
+    {"key": "winter_angel", "label": "Lying in a snow angel", "group": "Winter fun", "cycle": 72,
      "draw": angel_draw, "lift": angel_lift, "pet": angel_pet},
-    {"key": "winter_skate", "label": "Ice skating", "group": "Winter fun", "cycle": 80,
+    {"key": "winter_skate", "label": "Gliding on the ice", "group": "Winter fun", "cycle": 96,
      "draw": skate_draw, "lift": skate_lift, "pet": skate_pet},
-    {"key": "winter_penguin", "label": "Playing with a penguin", "group": "Winter fun", "cycle": 100,
+    {"key": "winter_penguin", "label": "With his penguin friend", "group": "Winter fun", "cycle": 80,
      "draw": penguin_draw, "lift": penguin_lift, "pet": penguin_pet},
-    {"key": "winter_igloo", "label": "Building an igloo", "group": "Winter fun", "cycle": 120, "hold": True,
+    {"key": "winter_igloo", "label": "Peeking out of his igloo", "group": "Winter fun", "cycle": 84,
      "draw": igloo_draw, "lift": igloo_lift, "pet": igloo_pet},
 ]

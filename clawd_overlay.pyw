@@ -73,6 +73,9 @@ import clawd_scenes  # noqa: E402  the scene modules in the clawd_scenes folder
 
 KEY = "#0a0b0c"
 WORKING_SECONDS = 20      # a conversation file written this recently means Claude is working
+SHADOW_COLOUR = "#000000"  # his very slight drop shadow: black, drawn in a 25% dot pattern so the rest stays see-through
+SHADOW_DOTS = "gray25"
+SHADOW_MIN = 5             # pixels: specks smaller than this (snowflakes, sparkles) cast no shadow
 BODY_SHADE = "#b8603f"
 SCREEN_GLOW = "#9fc3e8"
 LID_SHINE = "#e3e7ec"
@@ -753,10 +756,10 @@ def scene(st):
         p["eyes"] = "open" if c < 10 else "left" if c < 18 else "open" if c < 24 else "right" if c < 32 else "open"
         p["blink"] = c in (36, 37)
     elif act == "wave":
-        p["left"] = "up" if (t // 3) % 2 == 0 else "out"
-        p["eyes"] = "happy"
-        if t > 2:
-            glyphs.append((CX + 15, 0.5, "hi!", BODY))
+        waving = t < 16
+        p["left"] = ("up" if (t // 3) % 2 == 0 else "out") if waving else "side"
+        p["eyes"] = "happy" if waving else "open"
+        p["blink"] = t == 22
     elif act == "sleep":
         p.update(eyes="closed", hat=True, legs="tuck", squish=(t // 12) % 2 == 1)
         for i in range(3):
@@ -1111,6 +1114,7 @@ class Clawd:
         self.always_var = tk.BooleanVar(value=self.always)
         self.preview = ScenePreview(self)
         self.drawn = {}                   # per canvas: the shapes on it now, so a frame only changes what moved
+        self.shadow_offset = (max(1, round(1.6 * self.scale)), max(1, round(2.4 * self.scale)))
 
         self.canvas.bind("<ButtonPress-1>", self.on_press)
         self.canvas.bind("<B1-Motion>", self.on_drag)
@@ -1391,7 +1395,10 @@ class Clawd:
             x0, y0 = round(x * uw), round(y * uh)
             x1, y1 = round((x + w) * uw), round((y + h) * uh)
             if x1 > x0 and y1 > y0:
-                boxes.append((x0, y0, x1, y1, colour))
+                boxes.append((x0, y0, x1, y1, colour, ""))
+        dx, dy = self.shadow_offset
+        boxes = [(x0 + dx, y0 + dy, x1 + dx, y1 + dy, SHADOW_COLOUR, SHADOW_DOTS) for x0, y0, x1, y1, _, _ in boxes
+                 if x1 - x0 >= SHADOW_MIN and y1 - y0 >= SHADOW_MIN] + boxes
         texts = [(round(x * uw), round(max(0, y) * uh), text, colour) for x, y, text, colour in glyphs]
         old, ids = cache["boxes"], cache["ids"]
         kept = []
@@ -1404,11 +1411,11 @@ class Clawd:
                 if k < len(spare):
                     if old[i1 + k][:4] != box[:4]:
                         c.coords(spare[k], *box[:4])
-                    if old[i1 + k][4] != box[4]:
-                        c.itemconfigure(spare[k], fill=box[4])
+                    if old[i1 + k][4:] != box[4:]:
+                        c.itemconfigure(spare[k], fill=box[4], stipple=box[5])
                     kept.append(spare[k])
                 else:
-                    item = c.create_rectangle(*box[:4], fill=box[4], outline="")
+                    item = c.create_rectangle(*box[:4], fill=box[4], outline="", stipple=box[5])
                     if kept:
                         c.tag_raise(item, kept[-1])
                     else:
