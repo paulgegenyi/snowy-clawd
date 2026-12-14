@@ -666,7 +666,6 @@ def gift_pet(t, base_t, p, rects, front, glyphs):
 
 
 KIT, KIT_D, KIT_W, KIT_EDGE, KIT_PINK, KIT_EYE = "#a7a7b1", "#76767f", "#f2eee8", "#5c5c66", "#ff9bce", "#2a2a2e"
-BED, BED_L, BED_IN = "#b8343f", "#d0505a", "#efe4d0"
 
 
 def kitten(out, kx, ky, b=0.0, tail=0, awake=False, look=0.0):
@@ -700,19 +699,8 @@ def kitten(out, kx, ky, b=0.0, tail=0, awake=False, look=0.0):
             out += [(ex, hy + 0.45, 0.17, 0.08, KIT_EYE), (ex + 0.15, hy + 0.52, 0.3, 0.08, KIT_EYE), (ex + 0.43, hy + 0.45, 0.17, 0.08, KIT_EYE)]
 
 
-def cat_corner(rects):
-    """The kitten's own bed and a saucer of milk."""
-    rects += [(22.6, 7.25, 6.8, 0.3, BED_L), (22.2, 7.5, 7.6, 0.9, BED), (22.4, 8.4, 7.2, 0.45, BED), (22.8, 8.85, 6.4, 0.15, "#8f2731"),
-              (23.4, 7.32, 5.2, 0.3, BED_IN), (23.4, 7.55, 5.2, 0.1, "#cfc2a8"), (22.2, 7.9, 7.6, 0.1, "#8f2731")]
-    for k in range(5):
-        rects.append((22.9 + k * 1.4, 8.1, 0.34, 0.16, BED_L))
-    rects += [(34.0, 8.45, 3.4, 0.12, "#fffaf0"), (33.8, 8.55, 3.8, 0.25, "#b9b2a6"), (33.9, 8.56, 3.6, 0.2, "#efe9df"),
-              (34.4, 8.8, 2.6, 0.2, "#b9b2a6")]
-
-
 def kitten_draw(t, live, p, rects, front, glyphs):
     x, y = p["x"], p["y"] + 0.6
-    cat_corner(rects)
     p.update(legs="tuck", left="side", right="none", eyes="happy" if (t // 24) % 3 else "closed")
     kx, ky = x + 7.6, y + 2.45
     kitten(front, kx, ky, 0.08 if (t // 12) % 2 else 0.0, [0, 1, 2, 1][(t // 4) % 4] if t % 48 < 16 else 0)
@@ -724,7 +712,6 @@ def kitten_draw(t, live, p, rects, front, glyphs):
 
 def kitten_lift(t, base_t, p, rects, front, glyphs):
     x, y = p["x"], p["y"]
-    cat_corner(rects)
     p.update(left="side", right="none", eyes="wide" if t < 6 else "closed")
     kx, ky = x + 7.6, y + 2.45
     kitten(front, kx, ky, 0.08 if (t // 8) % 2 else 0.0)
@@ -735,7 +722,6 @@ def kitten_lift(t, base_t, p, rects, front, glyphs):
 def kitten_pet(t, base_t, p, rects, front, glyphs):
     """A click wakes the kitten a little: it opens its eyes and purrs, tail swishing."""
     x, y = p["x"], p["y"] + 0.6
-    cat_corner(rects)
     p.update(legs="tuck", left="side", right="none", eyes="happy")
     kx, ky = x + 7.6, y + 2.45
     awake = 3 <= t < 22
