@@ -1,7 +1,8 @@
 """Snow over the Claude desktop app.
 
 Softly falling snow over the Claude app's window, shown only while Claude is
-the window in front. The program draws each kind of flake once, then hands
+the window in front (or, with "always" on, over the whole screen whatever is
+in front). The program draws each kind of flake once, then hands
 Windows' own screen compositor (DirectComposition) a description of every
 flake's endless fall: where it starts, how fast it falls, how it sways, how a
 crystal turns. Windows plays that loop on the graphics chip by itself, so this
@@ -62,10 +63,12 @@ DEFAULTS = {
         "size": 100,         # percent
         "crystals": True,    # some big flakes are turning six-armed crystals
         "reading_area": "faint",  # the middle of the window: "same", "faint" or "clear"
+        "always": False,     # keep snowing over the whole screen when Claude is not the window in front
     },
     "clawd": {
         "scene": "auto",     # "auto" = a bit of everything, or one scene kept on a loop
         "change_every": 30,  # seconds, in "auto": how long he keeps one activity
+        "always": False,     # stay on top of every window, and go anywhere on the screen
     },
 }
 READING_AREA = (0.28, 0.78)   # share of the window's width where the chat column usually sits
@@ -140,6 +143,10 @@ class WINDOWPLACEMENT(ctypes.Structure):
     ]
 
 
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT), ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
+
+
 class GUID(ctypes.Structure):
     _fields_ = [("bytes", ctypes.c_ubyte * 16)]
 
@@ -172,6 +179,9 @@ u32.IsIconic.argtypes = [wt.HWND]
 u32.GetWindowLongW.argtypes = [wt.HWND, INT]
 u32.GetWindowLongW.restype = ctypes.c_long
 u32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, INT]
+u32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+u32.MonitorFromWindow.restype = ctypes.c_void_p
+u32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MONITORINFO)]
 
 DEFAULT_WINDOW_PROC = ctypes.cast(u32.DefWindowProcW, ctypes.c_void_p).value
 CLASS_NAME = "ClaudeSnowOverlay"
@@ -203,6 +213,15 @@ def window_rect(hwnd):
     rect = wt.RECT()
     if dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, ctypes.byref(rect), ctypes.sizeof(rect)) != 0:
         user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
+
+
+def screen_area(hwnd):
+    """The screen a window is on, without the taskbar: where "snow everywhere" falls."""
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(info)
+    u32.GetMonitorInfoW(u32.MonitorFromWindow(hwnd, 2), ctypes.byref(info))  # MONITOR_DEFAULTTONEAREST
+    rect = info.rcWork
     return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
 
 
@@ -709,6 +728,12 @@ class Snow:
         if front == self.hwnd:
             u32.SetForegroundWindow(self.claude)
             front = self.claude
+        if self.settings["snow"]["always"]:
+            box = screen_area(self.claude)
+            if box != self.box:
+                self.place(box)
+            self.set_shown(True)
+            return
         in_front = front == self.claude or u32.GetAncestor(front, GA_ROOT) == self.claude or ours_in_front(front)
         if in_front and not u32.IsIconic(self.claude):
             box = window_rect(self.claude)

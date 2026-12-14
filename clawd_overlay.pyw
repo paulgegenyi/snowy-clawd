@@ -15,9 +15,13 @@ What he does:
   - Or one scene kept on a loop: by the fireplace in a blanket, sipping or
     holding hot chocolate, watching the Christmas lights, asleep in bed, or any
     of his other activities.
-He only shows while Claude (or the settings panel, or his menu) is the window
-in front, and clicks anywhere but on him go to Claude. It stops by itself when
-Claude has been closed for 30 seconds.
+He shows while Claude (or the settings panel, or his menu) is the window in
+front, and stays inside the Claude window; with "on top of every window" on he
+shows whatever is in front and can be dragged anywhere on the screen. Clicks
+anywhere but on him go to the window beneath. While he is carried, his scene
+(fireplace, lights, bed...) comes along, so you see the room he will take, and
+when he is put down he is straight back in it. It stops by itself when Claude
+has been closed for 30 seconds.
 
 Run (no console window):
     pythonw clawd_overlay.pyw          turn Clawd on, or off if he is already on
@@ -154,11 +158,11 @@ LENGTH = {
     "look": (18, 35), "wave": (28, 34), "sleep": (80, 120), "hop": (28, 28), "coffee": (64, 64),
     "read": (70, 100), "dance": (54, 72), "catch": (60, 60), "snowman": (96, 96), "tree": (110, 110),
     "think": (40, 40), "walk": (45, 45), "yawn": (30, 30), "type": (80, 80), "celebrate": (36, 36),
-    "pet": (26, 26), "dangle": (10**9, 10**9), "land": (26, 26),
+    "pet": (26, 26), "dangle": (10**9, 10**9),
     "fireplace": (48, 48), "cocoa_sip": (70, 70), "cocoa_hold": (40, 40), "lights": (60, 60), "bed": (84, 84),
 }
 HOLD = {"snowman", "tree", "catch"}          # these build up, then keep the finished picture
-ONCE = {"look", "celebrate", "pet", "dangle", "land"}  # these play once, never on a loop
+ONCE = {"look", "celebrate", "pet", "dangle"}  # these play once, never on a loop
 
 
 def mix(n):
@@ -169,20 +173,47 @@ def mix(n):
     return n ^ (n >> 16)
 
 
-def begin(act, working, ticks=None, origin=None):
+def begin(act, working, ticks=None):
     low, high = LENGTH[act]
     length = random.randint(low, high)
     if ticks and act not in ONCE:
         length = max(ticks, low) if act in HOLD else ticks
-    return {"act": act, "at": 0, "len": length, "working": working, "seed": random.randint(0, 9999), "from": origin}
+    return {"act": act, "at": 0, "len": length, "working": working, "seed": random.randint(0, 9999)}
+
+
+def react(kind, state):
+    """Start a pickup ("dangle") or a click ("pet") that keeps the scene he was
+    in, frozen where it was, so he can go straight back into it."""
+    base = state.get("resume") if state["act"] in ("pet", "dangle") else state
+    base = base or begin("look", state["working"])
+    low, high = LENGTH[kind]
+    return {"act": kind, "at": 0, "len": random.randint(low, high), "working": state["working"],
+            "seed": base["seed"], "from": base["act"], "resume": base}
 
 
 def origin_of(state):
-    """The scene he was in: kept through a pickup, a landing and a pet, so each
-    of those can match it."""
-    if state["act"] in ("pet", "dangle", "land"):
+    """The scene he is in, also while picked up or clicked."""
+    if state["act"] in ("pet", "dangle"):
         return state.get("from") or "look"
     return state["act"]
+
+
+def resume(state, working, mode):
+    """Back into the scene a pickup or a click interrupted, where it left off."""
+    base = state.get("resume")
+    if base is None or (mode != "auto" and base["act"] != mode):
+        return begin(mode if mode != "auto" else "look", working)
+    return dict(base, working=working)
+
+
+def scene_time(state):
+    """Where a scene's own animation is: looping scenes wrap, building ones
+    (snowman, tree) keep their finished picture."""
+    act, at = state["act"], state["at"]
+    cycle = LENGTH[act][0]
+    if act in ONCE or act == "type":
+        return at
+    return min(at, cycle - 1) if act in HOLD else at % cycle
 
 
 def pick_idle(previous):
@@ -199,15 +230,11 @@ def pick_idle(previous):
 def advance(state, working, dragging, mode="auto", change_ticks=None):
     nxt = dict(state, at=state["at"] + 1)
     if dragging:
-        return nxt if nxt["act"] == "dangle" else begin("dangle", working, origin=origin_of(state))
+        return nxt if nxt["act"] == "dangle" else react("dangle", state)
     if nxt["act"] == "dangle":
-        return begin("land", working, origin=origin_of(state))
-    if nxt["act"] in ("pet", "land") and nxt["at"] < nxt["len"]:
-        return nxt
-    if mode == "auto" and nxt["act"] in ("pet", "land") and not working:
-        back = origin_of(state)
-        if back in dict(IDLE):
-            return begin(back, working, change_ticks)
+        return resume(state, working, mode)
+    if nxt["act"] == "pet":
+        return nxt if nxt["at"] < nxt["len"] else resume(state, working, mode)
     if mode != "auto":
         if nxt["act"] != mode:
             return begin(mode, working)
@@ -453,9 +480,15 @@ def draw_lights(rects, glyphs, t, flash=None):
         glyphs.append((1.5 + 2.6 * which + 0.9, wire_y(1.5 + 2.6 * which) + 0.6, "✦", LIGHTS[(which + t // 5) % len(LIGHTS)]))
 
 
-def draw_bed(rects, front, breathe, snug=False):
+def draw_bed(rects, front, breathe, snug=False, empty=False):
+    """The bed; `empty` while he is lifted out of it hugging his pillow: no
+    pillow, and the quilt drawn behind him."""
     rects += [(1.2, 1.8, 1.6, 7.2, WOOD), (1.0, 1.4, 2.0, 0.5, WOOD_TOP), (31, 4.6, 1.6, 4.4, WOOD),
-              (30.8, 4.2, 2.0, 0.5, WOOD_TOP), (3.4, 2.9, 6.0, 2.2, PILLOW), (3.4, 4.8, 6.0, 0.3, PILLOW_SHADE)]
+              (30.8, 4.2, 2.0, 0.5, WOOD_TOP)]
+    if not empty:
+        rects += [(3.4, 2.9, 6.0, 2.2, PILLOW), (3.4, 4.8, 6.0, 0.3, PILLOW_SHADE)]
+    else:
+        front = rects
     top = 5.45 - (0.2 if breathe else 0) - (0.3 if snug else 0)
     front += [(2.8, 6.6, 28.2, 0.9, MATTRESS), (2.8, 7.5, 28.2, 0.8, WOOD), (3.2, 8.3, 0.8, 0.7, WOOD),
               (29.8, 8.3, 0.8, 0.7, WOOD), (5.4, top, 25.6, 6.9 - top, QUILT_A)]
@@ -473,16 +506,28 @@ def float_hearts(glyphs, t, spots, start=0):
             glyphs.append((hx, hy - phase / 5, "♥", HEART))
 
 
-def picked_up(origin, t, p, front, glyphs):
-    """Dangling from the pointer, matched to the scene he was lifted out of."""
+def tree_progress(t):
+    return min(len(ORNAMENT_SPOTS), max(0, (t - 10) // 11)), t >= 92
+
+
+def snowman_stage(t):
+    return 1 if t < 18 else 2 if t < 36 else 3 if t < 54 else 4
+
+
+def picked_up(base, t, p, rects, front, glyphs):
+    """Dangling from the pointer, matched to the scene he was lifted out of.
+    The scene itself (fireplace, lights, bed, desk, tree, snowman) comes along,
+    so it is clear how much room he will take where he is put down."""
+    origin, live, bt = base["act"], base["at"] + t, scene_time(base)
     x, y = p["x"], p["y"]
     p.update(left="up", right="up", eyes="squint", legs="dangleA" if (t // 2) % 2 else "dangleB")
     slow_legs = "dangleA" if (t // 6) % 2 else "dangleB"
     if origin == "fireplace":
-        p.update(x=x + ((0.25 if t % 2 else -0.25) if t < 10 else 0), left="none", right="none",
+        draw_fireplace(rects, live)
+        p.update(x=x + 2 + ((0.25 if t % 2 else -0.25) if t < 10 else 0), left="none", right="none",
                  eyes="wide" if t < 6 else "closed")
         draw_blanket(front, p["x"], y, swing=1 if (t // 3) % 2 else -1)
-        glyphs.append((x + 17.5, 0.6, "brr!", ICE))
+        glyphs.append((x + 15, 0.4, "brr!", ICE))
     elif origin == "cocoa_sip":
         p.update(left="side", right="hold", eyes="closed", legs=slow_legs, hat=True)
         draw_cocoa(front, x + 17.0, y + 0.5, t, False)
@@ -503,16 +548,19 @@ def picked_up(origin, t, p, front, glyphs):
             front.append((mx + 0.4 + i * 1.4, my + 2.4 + phase * 0.35, 0.4, 0.35, COFFEE))
         glyphs.append((x + 22, 0.3, "careful!", BODY))
     elif origin == "lights":
-        p.update(right="out", eyes="big", glint=LIGHTS[t % len(LIGHTS)])
+        draw_lights(rects, glyphs, live)
+        x += 10
+        p.update(x=x, right="out", eyes="big", glint=LIGHTS[t % len(LIGHTS)])
         sway = 0.4 if (t // 3) % 2 else -0.4
         for k in range(7):
             wx, wy = x + 18 + k * 0.5 + sway * k / 6, y + 1.6 + k * 0.6
             front.append((wx, wy, 0.5, 0.2, WIRE))
             if k % 2:
                 front += [(wx, wy + 0.2, 0.6, 0.25, SOCKET), (wx - 0.1, wy + 0.45, 0.8, 0.75, LIGHTS[(k + t) % len(LIGHTS)])]
-        glyphs.append((x + 22.5, 0.4, "ooh!", GOLD))
     elif origin == "bed":
-        p.update(eyes="closed", hat="night", left="none", right="none", legs=slow_legs)
+        draw_bed(rects, front, False, empty=True)
+        x += 2
+        p.update(x=x, eyes="closed", hat="night", left="none", right="none", legs=slow_legs)
         front += [(x + 2.4, y + 1.9, 13.2, 2.0, PILLOW), (x + 2.4, y + 3.6, 13.2, 0.3, PILLOW_SHADE),
                   (x + 1.8, y + 2.4, 1.0, 0.7, BODY), (x + 15.2, y + 2.4, 1.0, 0.7, BODY)]
         for i in range(3):
@@ -523,23 +571,23 @@ def picked_up(origin, t, p, front, glyphs):
         p.update(eyes="sleepy" if (t // 8) % 2 else "closed", hat=True, left="down", right="down", legs=slow_legs)
         glyphs.append((x + 17, 0.8, "huh?", ZZZ))
     elif origin in ("type", "celebrate"):
-        p.update(left="none", right="none", eyes="wide")
-        front += [(x + 3.5, y + 2.0, 11, 1.5, FRAME), (x + 3.5, y + 3.3, 11, 0.35, STEEL),
-                  (x + 8.4, y + 2.45, 1.2, 0.55, CODE[1]), (x + 2.8, y + 2.3, 1.0, 0.7, BODY), (x + 14.2, y + 2.3, 1.0, 0.7, BODY)]
-        glyphs.append((x + 17.5, 0.6, "brb!", CODE[0]))
-        if t % 16 < 10:
-            glyphs.append((x + 20 + (t // 16) % 3, 2.2 - (t % 16) * 0.13, CODE_CHARS[(t // 16) % len(CODE_CHARS)], CODE[2]))
+        draw_laptop(rects, glyphs, live, base["seed"], False)
+        p.update(left="up", right="out", eyes="wide")
+        glyphs.append((x + 15.5, 0.4, "brb!", CODE[0]))
     elif origin == "tree":
+        ornaments, _ = tree_progress(bt)
+        draw_tree(rects, glyphs, ornaments, False, live)
         p.update(left="side", right="up", hat=True)
         front.append((x + 14.9, y - 1.6, 1.2, 0.9, GOLD))
         if t % 6 < 3:
             glyphs.append((x + 16.4, 0.2, "✦", GOLD))
-        glyphs.append((x + 19, 1.2, "the star!", GOLD))
+        glyphs.append((x + 17.5, 0.0, "the star!", GOLD))
     elif origin == "snowman":
+        draw_snowman(rects, snowman_stage(bt))
         p.update(left="out", right="out", eyes="wide", hat=True)
         ball(front, x - 0.7, y + 0.9, 1.6, 1.1)
         ball(front, x + 17.1, y + 0.9, 1.6, 1.1)
-        glyphs.append((x + 19.5, 0.3, "eep!", ICE))
+        glyphs.append((x + 16.5, 0.0, "eep!", ICE))
     elif origin == "catch":
         p.update(left="out", right="out", eyes="up", hat=True)
         front.append((x + 8.75 + (0.25 if (t // 4) % 2 else -0.25), y - 2.9, 0.75, 0.6, ICE))
@@ -575,8 +623,9 @@ def picked_up(origin, t, p, front, glyphs):
         glyphs.append((x + 17, 0.5, "!" if t < 8 else "wee!", BODY))
 
 
-def petted(origin, t, st, p, rects, front, glyphs):
+def petted(base, t, st, p, rects, front, glyphs):
     """What a click on him does, matched to the scene he is in."""
+    origin, bt = base["act"], scene_time(base)
     x, y = p["x"], p["y"]
     hop = [0, -0.75, -1.5, -1.5, -0.75, 0]
     lift = hop[t] if t < len(hop) else 0
@@ -631,15 +680,16 @@ def petted(origin, t, st, p, rects, front, glyphs):
         p.update(y=y + lift, eyes="happy")
         glyphs.append((x + 29, 0, "✓", DONE))
     elif origin == "tree":
-        draw_tree(rects, glyphs, len(ORNAMENT_SPOTS), True, t)
-        for i, (ox, oy) in enumerate(ORNAMENT_SPOTS):
+        ornaments, star = tree_progress(bt)
+        draw_tree(rects, glyphs, ornaments, star, t)
+        for i, (ox, oy) in enumerate(ORNAMENT_SPOTS[:ornaments]):
             rects.append((ox, oy, 0.75, 0.6, ORNAMENTS[(i + t // 2) % len(ORNAMENTS)]))
         for i, (sx, sy) in enumerate([(24.5, 2.5), (31.5, 4.0), (26.0, 5.5)]):
             if (t + i * 2) % 6 < 3:
                 glyphs.append((sx, sy, "✦", GOLD))
         p.update(hat=True, y=y + lift, left="up", right="up", eyes="happy")
     elif origin == "snowman":
-        draw_snowman(rects, 4)
+        draw_snowman(rects, snowman_stage(bt))
         p.update(hat=True, right="out" if (t // 3) % 2 else "side", eyes="happy")
         float_hearts(glyphs, t, [(27.5, 3.4), (23.5, 1.6)], start=2)
     elif origin == "catch":
@@ -793,17 +843,12 @@ def scene(st):
             if (t + i * 4) % 12 < 6:
                 glyphs.append((gx, gy, "✦", GOLD))
         glyphs.append((CX + 29, 0, "✓", DONE))
-    elif act == "pet":
-        petted(st.get("from") or "look", t, st, p, rects, front, glyphs)
-    elif act == "dangle":
-        picked_up(st.get("from") or "look", t, p, front, glyphs)
-    elif act == "land":
-        if t < 4:
-            p.update(squish=True, legs="tuck")
-        elif t < 22:
-            p["eyes"] = ["left", "up", "right", "down"][(t // 2) % 4]
-            sx, sy = [(CX + 3, 1), (CX + 8, 0), (CX + 14, 1), (CX + 8, 1.5)][(t // 2) % 4]
-            glyphs.append((sx, sy, "✦", GOLD))
+    elif act in ("pet", "dangle"):
+        base = st.get("resume") or {"act": st.get("from") or "look", "at": 0, "seed": st["seed"]}
+        if act == "pet":
+            petted(base, t, st, p, rects, front, glyphs)
+        else:
+            picked_up(base, t, p, rects, front, glyphs)
     elif act == "fireplace":
         p.update(x=CX + 2, legs="tuck", left="none", right="none", eyes="happy" if 30 <= t < 44 else "right",
                  blink=t in (20, 21))
@@ -931,6 +976,10 @@ class Clawd:
             user32.SetForegroundWindow(before)
 
         self.spot = self.load_spot()      # (from the Claude window's right edge, from its top), in screen pixels
+        self.free = self.load_free()      # where he sits on the screen when he may go anywhere
+        self.always = False               # shown over every window, anywhere on the screen
+        self.last_front = None
+        self.before_menu = None
         self.claude = None
         self.box = (0, 0, 0, 0)
         self.shown = False
@@ -949,6 +998,8 @@ class Clawd:
         self.menu_open = False
         self.scene_var = tk.StringVar(value=self.mode)
         self.snow_var = tk.BooleanVar(value=False)
+        self.snow_always_var = tk.BooleanVar(value=False)
+        self.always_var = tk.BooleanVar(value=self.always)
 
         self.canvas.bind("<ButtonPress-1>", self.on_press)
         self.canvas.bind("<B1-Motion>", self.on_drag)
@@ -970,22 +1021,41 @@ class Clawd:
         except (OSError, ValueError, KeyError, TypeError):
             return self.default_spot()
 
+    def load_free(self):
+        try:
+            with open(SPOT_FILE, encoding="utf-8") as file:
+                x, y = json.load(file)["screen"]
+            return float(x), float(y)
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def save_spot(self):
         try:
             with open(SPOT_FILE, "w", encoding="utf-8") as file:
-                json.dump({"right": self.spot[0], "top": self.spot[1]}, file)
+                json.dump({"right": self.spot[0], "top": self.spot[1], "screen": self.free}, file)
         except OSError:
             pass
+
+    def bounds(self):
+        """Where he may go: the Claude window, or with "anywhere" every screen."""
+        if self.always:
+            left, top = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)  # the virtual screen
+            return left, top, left + user32.GetSystemMetrics(78), top + user32.GetSystemMetrics(79)
+        bx, by, bw, bh = self.box
+        return bx, by, bx + bw, by + bh
 
     def place(self):
         bx, by, bw, bh = self.box
         if self.at is not None:
             x, y = self.at
+        elif self.always and self.free is not None:
+            x, y = self.free
         else:
             x = bx + bw - self.spot[0] - self.w
             y = by + self.spot[1]
-        x = min(max(x, bx), bx + bw - self.w)
-        y = min(max(y, by), by + bh - self.h)
+        left, top, right, bottom = self.bounds()
+        x = min(max(x, left), right - self.w)
+        y = min(max(y, top), bottom - self.h)
         self.root.geometry(f"+{int(x)}+{int(y)}")
         return x, y
 
@@ -1004,6 +1074,17 @@ class Clawd:
             self.mode = mode
             if hasattr(self, "state"):
                 self.state = begin("look" if mode == "auto" else mode, self.working)
+        if clawd["always"] != self.always:
+            x, y = self.root.winfo_x(), self.root.winfo_y()
+            if self.shown and clawd["always"]:
+                self.free = (x, y)               # stays right where he is
+            elif self.shown and self.box[2] > 0:
+                bx, by, bw, _ = self.box
+                self.spot = (bx + bw - x - self.w, y - by)
+            self.always = clawd["always"]
+            self.save_spot()
+            if self.shown:
+                self.place()
 
     def track(self):
         now = time.time()
@@ -1019,15 +1100,21 @@ class Clawd:
             self.last_seen = now
             front = user32.GetForegroundWindow()
             if front == self.hwnd and not self.menu_open:
-                user32.SetForegroundWindow(self.claude)
-                front = self.claude
-            in_front = (front == self.claude or user32.GetAncestor(front, GA_ROOT) == self.claude
-                        or snow.window_pid(front) == os.getpid() or snow.ours_in_front(front))
-            if (in_front or self.grab is not None or self.menu_open) and not user32.IsIconic(self.claude):
+                user32.SetForegroundWindow(self.last_front or self.claude)
+                front = self.last_front or self.claude
+            elif front and snow.window_pid(front) != os.getpid():
+                self.last_front = front
+            if not user32.IsIconic(self.claude):
                 box = snow.window_rect(self.claude)
                 if box != self.box:
                     self.box = box
-                    self.place()
+                    if self.shown and (not self.always or self.free is None):
+                        self.place()
+            in_front = (front == self.claude or user32.GetAncestor(front, GA_ROOT) == self.claude
+                        or snow.window_pid(front) == os.getpid() or snow.ours_in_front(front))
+            if self.always:
+                self.set_shown(True)
+            elif (in_front or self.grab is not None or self.menu_open) and not user32.IsIconic(self.claude):
                 self.set_shown(True)
             else:
                 self.set_shown(False)
@@ -1069,18 +1156,22 @@ class Clawd:
         if grab["moved"] and self.at is not None:
             bx, by, bw, _ = self.box
             x, y = self.at
-            self.spot = (bx + bw - x - self.w, y - by)
+            if self.always:
+                self.free = (x, y)
+            else:
+                self.spot = (bx + bw - x - self.w, y - by)
             self.at = None
             self.save_spot()
             self.place()
         else:
-            self.state = begin("pet", self.working, origin=origin_of(self.state))
+            self.state = react("pet", self.state)
 
     # -- his menu --
 
     def on_menu(self, event):
         menu = self.build_menu()
         self.menu_open = True
+        self.before_menu = user32.GetForegroundWindow()
         try:
             user32.SetForegroundWindow(self.hwnd)
             menu.tk_popup(event.x_root, event.y_root)
@@ -1100,6 +1191,13 @@ class Clawd:
         menu.add_separator()
         self.snow_var.set(snow.is_running(snow.read_pid()))
         menu.add_checkbutton(label="Snow falling", variable=self.snow_var, command=self.toggle_snow)
+        settings = snow.load_settings()
+        self.snow_always_var.set(settings["snow"]["always"])
+        self.always_var.set(settings["clawd"]["always"])
+        menu.add_checkbutton(label="Snow over the whole screen, always", variable=self.snow_always_var,
+                             command=lambda: self.set_setting("snow", "always", bool(self.snow_always_var.get())))
+        menu.add_checkbutton(label="Clawd on top of every window", variable=self.always_var,
+                             command=lambda: self.set_setting("clawd", "always", bool(self.always_var.get())))
         menu.add_command(label="Snow & Clawd settings…", command=lambda: launch("panel.pyw"))
         menu.add_separator()
         menu.add_command(label="Back to the top-right corner", command=self.back_to_corner)
@@ -1117,8 +1215,14 @@ class Clawd:
 
     def menu_closed(self):
         self.menu_open = False
-        if self.claude and user32.GetForegroundWindow() == self.hwnd:
-            user32.SetForegroundWindow(self.claude)
+        if user32.GetForegroundWindow() == self.hwnd:
+            user32.SetForegroundWindow(self.before_menu or self.claude)
+
+    def set_setting(self, part, key, value):
+        settings = snow.load_settings()
+        settings[part][key] = value
+        snow.save_settings(settings)
+        self.follow_settings()
 
     def choose_scene(self):
         settings = snow.load_settings()
@@ -1132,8 +1236,11 @@ class Clawd:
 
     def back_to_corner(self):
         self.spot = self.default_spot()
+        self.free = None
+        x, y = self.place()
+        if self.always and self.box[2] > 0:
+            self.free = (x, y)
         self.save_spot()
-        self.place()
 
     # -- the animation --
 
@@ -1170,6 +1277,7 @@ class Clawd:
                     "claude_box": self.box,
                     "working": self.working,
                     "mode": self.mode,
+                    "on_top_of_everything": self.always,
                     "change_every_s": round(self.change_ticks * TICK_MS / 1000) if self.change_ticks else None,
                     "act": self.state["act"],
                 }, file)

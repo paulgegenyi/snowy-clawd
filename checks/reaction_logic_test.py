@@ -1,6 +1,7 @@
 """Checks that a pickup and a click keep the scene Clawd was in, show that
-scene's own reaction, and hand him back to the same scene afterwards, both
-for a chosen scene and in "Surprise me". Run: python reaction_logic_test.py"""
+scene's own reaction, and hand him straight back to the same scene, at the
+same moment of its animation, both for a chosen scene and in "Surprise me".
+Run: python reaction_logic_test.py"""
 import importlib.util
 import os
 
@@ -15,10 +16,13 @@ def run(mode, start, steps):
     seen = []
     for dragging, clicked in steps:
         if clicked:
-            state = co.begin("pet", False, origin=co.origin_of(state))
+            state = co.react("pet", state)
+        before = state
         state = co.advance(state, False, dragging, mode, 273)
         label = state["act"] + (f"<{state['from']}>" if state.get("from") else "")
-        if not seen or seen[-1] != label:
+        if before["act"] in ("dangle", "pet") and state["act"] not in ("dangle", "pet"):
+            label += f"@{state['at']} (left it at {before['resume']['at']}, ticks gone by {before['at'] + 1})"
+        if not seen or seen[-1].split("@")[0] != label.split("@")[0]:
             seen.append(label)
     return " -> ".join(seen)
 

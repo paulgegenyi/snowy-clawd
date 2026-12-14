@@ -44,6 +44,8 @@ Type these in Claude Code (they answer instantly, without starting a turn):
 | `/snowy` | Opens the **Snow & Clawd** settings window |
 | `/snowy off` | Switches the snow and Clawd off, and they **stay off** when Claude Code starts |
 | `/snowy on` | Switches them back on (and they start with Claude Code again) |
+| `/snowy everywhere on` | Snow over the whole screen and Clawd on top of every window, whatever app is in front; drag him anywhere |
+| `/snowy everywhere off` | Back to showing only while the Claude app is in front |
 | `/snowy autostart off` | They no longer start with Claude Code; `/snowy on` still starts them by hand |
 | `/snowy autostart on` | They start with Claude Code again |
 | `/snowy status` | Says what is running and what starts with Claude Code |
@@ -58,6 +60,7 @@ The settings window has the same switches: **Start with Claude Code** at the top
 - **He knows when Claude is working.** In *Surprise me*, while Claude Code is writing in any chat, he types on his laptop. When it finishes, he celebrates.
 - **One settings window for everything.** Start with Claude Code, snow on or off, amount, opacity, speed, flake size, crystals, the calm reading area, Clawd on or off, his scene, and how often he switches activities. Every change shows within a second.
 - **Out of the way.** Clicks, typing and scrolling go straight through the snow to Claude. Both hide when Claude isn't the window in front (or is minimised), and switch themselves off 30 seconds after Claude closes.
+- **Or everywhere, if you like.** One switch keeps the snow falling over the whole screen and Clawd on top of every window, your browser included, and lets you drag him anywhere.
 
 ## 🎄 Clawd's scenes
 
@@ -75,9 +78,9 @@ Under **More activities**: building a snowman, catching a snowflake, drinking co
 
 | Do this | What happens |
 |---|---|
-| **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. With hot chocolate he holds the mug up high ("my cocoa!"). In bed he keeps sleeping, hugging his pillow. Then he lands, goes back to what he was doing, and remembers the new spot |
+| **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. With hot chocolate he holds the mug up high ("my cocoa!"). In bed he keeps sleeping, hugging his pillow. His scene (fireplace, lights, bed, desk, tree…) comes along while you carry him, so you see how much room he'll take. Let go and he's straight back in it, and remembers the new spot |
 | **Click** him | Each scene has its own reaction: hearts over his blanket by the fire, a marshmallow popping out of his mug, every Christmas light flashing at once, one sleepy eye opening in bed, a heart on his laptop screen… |
-| **Right-click** him | His menu: pick a scene, turn the snow on or off, open the settings, put him back in the top-right corner, or hide him |
+| **Right-click** him | His menu: pick a scene, turn the snow on or off, snow over the whole screen, keep him on top of every window, open the settings, put him back in the top-right corner, or hide him |
 
 <p align="center">
   <img src="docs/images/reactions.png" alt="Clawd picked up and clicked in six scenes: fireplace, hot chocolate, Christmas lights, bed, laptop and tree" width="640">
@@ -102,8 +105,10 @@ Everything is in the settings window (`/snowy`, or right-click Clawd → **Snow 
 | Flake size | 100% | 50 – 200% | How big the flakes are |
 | Turning crystals | on | on / off | Whether some big flakes are slowly turning six-armed crystals |
 | The middle of the window | faint | faint / none / same | How much snow falls where the chat usually sits |
+| Keep snowing over the whole screen | off | on / off | Snow over the whole screen whatever app is in front, not only over Claude |
 | What Clawd is doing | Surprise me | any scene | One scene on a loop, or a bit of everything |
 | Switch every | 30 s | 5 s – 5 min | In *Surprise me*, how long he keeps one activity |
+| Keep him on top of every window | off | on / off | Clawd stays on screen over every app (your browser too) and can be dragged anywhere on the screen |
 
 While the settings window or Clawd's menu is open, the snow and Clawd stay visible, so you can watch each change land. Your settings live in `%USERPROFILE%\.claude\snowy-clawd`, so updating the plugin never resets them.
 
@@ -163,6 +168,7 @@ The `checks/` folder has the scripts used to test this. They need [Pillow](https
 - `snow_preview.py` renders the snow GIF, and `make_icon.py` renders the plugin icon.
 - `reactions_preview.py` renders every scene's pickup and click reaction.
 - `clawd_menu_test.py`, `logic_test.py` and `reaction_logic_test.py` check the menu, the scene timing, live settings, and that a pickup or click returns him to his scene.
+- `anywhere_test.py` checks where he may be dropped, inside the Claude window or anywhere on the screen.
 - `snow_measure.py` and `zorder_check.py` check processor use, click-through and stacking.
 
 The plugin itself is `hooks/register.ts`: it runs `snowy.py session-start` when a session starts and answers `/snowy`. All of Clawd's scenes are plain lists of coloured rectangles in `clawd_overlay.pyw` (`scene()`), so adding your own is mostly a matter of drawing with numbers.

@@ -5,6 +5,7 @@
     python snowy.py off               switch both off (and keep them off at the next start)
     python snowy.py panel             open the settings panel
     python snowy.py autostart on|off  start with Claude Code, or not
+    python snowy.py everywhere on|off show the snow and Clawd over every window, or only over Claude
     python snowy.py status            say what is running and what starts with Claude Code
 
 It starts the snow and Clawd as programs of their own, detached, and exits at
@@ -28,6 +29,7 @@ CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 PROGRAMS = {"snow": ("snow_overlay.pyw", snow.PID_FILE), "clawd": ("clawd_overlay.pyw", snow.CLAWD_PID_FILE)}
 NAMES = {"snow": "the snow", "clawd": "Clawd"}
 HELP = ("Type /snowy for the settings, /snowy on or /snowy off to switch the snow and Clawd on or off, "
+        "/snowy everywhere on or off to show them over every window or only over Claude, "
         "/snowy autostart on or off to choose whether they start with Claude Code, /snowy status to see what runs.")
 
 
@@ -101,8 +103,8 @@ def main(args):
         for part in ("snow", "clawd"):
             if not running(part):
                 launch(PROGRAMS[part][0], "start")
-        say("Snow and Clawd are on. They show while the Claude app is the window in front. "
-            "Type /snowy for the settings, /snowy off to switch them off.")
+        say("Snow and Clawd are on. They show while the Claude app is the window in front "
+            "(/snowy everywhere on shows them over every window). Type /snowy for the settings, /snowy off to switch them off.")
     elif command == "off":
         remember(snow=False, clawd=False)
         for part in ("snow", "clawd"):
@@ -111,6 +113,15 @@ def main(args):
     elif command == "panel":
         launch("panel.pyw")
         say("Opened the Snow & Clawd settings window. " + HELP)
+    elif command == "everywhere" and len(args) > 1 and args[1] in ("on", "off"):
+        settings = snow.load_settings()
+        settings["snow"]["always"] = settings["clawd"]["always"] = args[1] == "on"
+        snow.save_settings(settings)
+        if args[1] == "on":
+            say("The snow now falls over the whole screen and Clawd stays on top of every window, "
+                "whatever is in front. Drag him anywhere.")
+        else:
+            say("The snow and Clawd show only while the Claude app is in front again.")
     elif command == "autostart" and len(args) > 1 and args[1] in ("on", "off"):
         startup = remember(with_claude_code=args[1] == "on")
         if startup["with_claude_code"]:

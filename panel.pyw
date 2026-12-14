@@ -75,6 +75,8 @@ class Panel:
         self.size = tk.DoubleVar(value=s["size"])
         self.crystals = tk.BooleanVar(value=s["crystals"])
         self.reading = tk.StringVar(value=s["reading_area"])
+        self.snow_always = tk.BooleanVar(value=s["always"])
+        self.clawd_always = tk.BooleanVar(value=c["always"])
         labels = dict(clawd.SCENES)
         self.scene = tk.StringVar(value=labels.get(c["scene"], labels["auto"]))
         self.change = tk.DoubleVar(value=c["change_every"])
@@ -112,6 +114,10 @@ class Panel:
             ttk.Radiobutton(body, text=text, value=value, variable=self.reading, command=self.changed).grid(
                 row=row, column=0, columnspan=3, sticky="w", padx=(18, 0))
             row += 1
+        ttk.Checkbutton(body, text="Keep snowing over the whole screen, even when Claude isn't in front",
+                        variable=self.snow_always, command=self.changed).grid(
+            row=row, column=0, columnspan=3, sticky="w", pady=(8, 0))
+        row += 1
 
         ttk.Separator(body).grid(row=row, column=0, columnspan=3, sticky="ew", pady=14)
         row += 1
@@ -119,6 +125,10 @@ class Panel:
         row += 1
         ttk.Checkbutton(body, text="Clawd on screen", variable=self.clawd_on, command=self.toggle_clawd).grid(
             row=row, column=0, columnspan=3, sticky="w", pady=(6, 4))
+        row += 1
+        ttk.Checkbutton(body, text="Keep him on top of every window, and let me drag him anywhere",
+                        variable=self.clawd_always, command=self.changed).grid(
+            row=row, column=0, columnspan=3, sticky="w", pady=(0, 6))
         row += 1
         ttk.Label(body, text="What he's doing").grid(row=row, column=0, sticky="w", padx=(0, 12))
         choose = ttk.Combobox(body, textvariable=self.scene, values=[label for _, label in clawd.SCENES],
@@ -166,9 +176,11 @@ class Panel:
         settings = snow.load_settings()
         settings["snow"].update(
             amount=int(self.amount.get()), opacity=int(self.opacity.get()), speed=int(self.speed.get()),
-            size=int(self.size.get()), crystals=bool(self.crystals.get()), reading_area=self.reading.get())
+            size=int(self.size.get()), crystals=bool(self.crystals.get()), reading_area=self.reading.get(),
+            always=bool(self.snow_always.get()))
         keys = {label: key for key, label in clawd.SCENES}
-        settings["clawd"].update(scene=keys.get(self.scene.get(), "auto"), change_every=int(self.change.get()))
+        settings["clawd"].update(scene=keys.get(self.scene.get(), "auto"), change_every=int(self.change.get()),
+                                 always=bool(self.clawd_always.get()))
         settings["startup"]["with_claude_code"] = bool(self.autostart.get())
         snow.save_settings(settings)
 
