@@ -32,14 +32,20 @@ Pose keys:
 Keep everything inside the room. Clawd at the default x=1 leaves x 19-39 free
 for props; move him (p["x"]) when the props need the left side.
 
+Helpers: mix, float_hearts, ball, disc; paw (one paw in front of him), tilt (tip shapes over,
+such as a mug to his mouth) and along (where something moving between stops is at a tick).
+
 A scene plugs in as a dict in a module of the scenes folder (see scenes/README.md).
 """
+
+import math
 
 TICK_MS = 110             # one animation step
 ROOM_U = (40, 9)          # the room, in units
 CX, CY = 1, 3             # Clawd's default top-left in the room
 
 BODY = "#d97757"
+BODY_SHADE = "#b8603f"        # the darker edge of a paw drawn in front of him
 EYE = "#1f1e1d"
 HAT = "#c8414b"
 CUFF = "#9e2f38"
@@ -126,8 +132,15 @@ def float_hearts(glyphs, t, spots, start=0):
 
 
 def ball(rects, x, y, w, h):
-    """A snowball: a blue-grey rim round a white middle."""
-    rects += [(x, y, w, h, SNOW_EDGE), (x + 0.4, y + 0.35, w - 0.8, h - 0.7, SNOW)]
+    """A snowball in the box (x, y, w, h): a blue-grey rim round a white middle,
+    rounded off row by row."""
+    rim_w, rim_h = min(0.4, w * 0.15), min(0.3, h * 0.15)
+    for bx, by, bw, bh, colour in ((x, y, w, h, SNOW_EDGE), (x + rim_w, y + rim_h, w - 2 * rim_w, h - 2 * rim_h, SNOW)):
+        rows = max(3, round(bh / 0.25))
+        for i in range(rows):
+            v = abs(2 * (i + 0.5) / rows - 1)
+            half = bw / 2 * (1 - v ** 2.5) ** 0.4
+            rects.append((bx + bw / 2 - half, by + i * bh / rows, half * 2, bh / rows + 0.01, colour))
 
 
 def disc(rects, cx, cy, r, colour):
@@ -140,3 +153,35 @@ def disc(rects, cx, cy, r, colour):
         half = (max(0.0, r * r - (dy * 13 / 6) ** 2)) ** 0.5
         if half > 0.05:
             rects.append((cx - half, cy + dy - height / rows / 2, half * 2, height / rows + 0.01, colour))
+
+
+def tilt(rects, bottom, lean, band=0.5):
+    """Tip shapes over: each band of rows above `bottom` moves `lean` units
+    left per unit of height, so a mug's rim leans in to his mouth."""
+    out = []
+    for x, y, w, h, colour in rects:
+        k = math.floor((bottom - (y + h)) / band + 1e-6)
+        while True:
+            top, low = bottom - (k + 1) * band, bottom - k * band
+            a, b = max(y, top), min(y + h, low)
+            if b - a > 1e-6:
+                out.append((x - lean * (k + 0.5) * band, a, w, b - a, colour))
+            if top <= y:
+                break
+            k += 1
+    return out
+
+
+def paw(front, px, py):
+    """One of his paws in front of him, with a darker edge so it shows on his body."""
+    front += [(px - 0.12, py - 0.06, 1.44, 0.78, BODY_SHADE), (px, py, 1.2, 0.62, BODY)]
+
+
+def along(t, keys):
+    """Where a moving thing is at tick t: `keys` are (tick, value, value, ...)
+    stops, and it moves in a straight line from one stop to the next."""
+    for (t0, *a), (t1, *b) in zip(keys, keys[1:]):
+        if t0 <= t <= t1:
+            k = (t - t0) / (t1 - t0) if t1 > t0 else 1
+            return [u + (v - u) * k for u, v in zip(a, b)]
+    return list(keys[-1][1:])

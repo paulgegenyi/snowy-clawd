@@ -93,7 +93,7 @@ In **Surprise me** he also hops, walks, thinks and yawns in between.
 
 | Do this | What happens |
 |---|---|
-| **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. With hot chocolate he holds the mug up high ("my cocoa!"). In bed he keeps sleeping, hugging his pillow. His scene (fireplace, lights, bed, desk, tree…) comes along while you carry him, so you see how much room he'll take. Let go and he's straight back in it, and remembers the new spot |
+| **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. Holding hot chocolate, he lifts the mug up high to keep it safe ("my cocoa!"); in the middle of a sip, he just keeps sipping ("slurp"). In bed he keeps sleeping, hugging his pillow. His scene (fireplace, lights, bed, desk, tree…) comes along while you carry him, so you see how much room he'll take. Let go and he's straight back in it, and remembers the new spot |
 | **Click** him | Each scene has its own reaction: hearts over his blanket by the fire, a marshmallow popping out of his mug, every Christmas light flashing at once, one sleepy eye opening in bed, a heart on his laptop screen… |
 | **Right-click** him | His menu: the scenes by group (hover one for a live preview), **Stop the snow** (or Start the snow), **Clawd always on top**, open the settings, put him back in the top-right corner, **Stop Clawd**, or **Stop the snow and Clawd**. Whatever you stop stays off at the next start; type `/snowy on` to bring them back |
 
@@ -179,6 +179,7 @@ The `checks/` folder has the scripts used to test this. They need [Pillow](https
 - `clawd_preview.py` renders every scene to a contact sheet and GIFs (the pictures above come from it).
 - `snow_preview.py` renders the snow GIF, and `make_icon.py` renders the plugin icon.
 - `reactions_preview.py` renders every scene's pickup and click reaction.
+- `filmstrip.py` renders one scene (playing, carried or clicked) frame by frame, and `sweep_sheet.py` renders every scene at real size, four moments of its loop plus carried and clicked, for a look-over.
 - `clawd_menu_test.py`, `logic_test.py` and `reaction_logic_test.py` check the menu, the scene timing, live settings, and that a pickup or click returns him to his scene.
 - `anywhere_test.py` checks where he may be dropped: inside the Claude window, or anywhere on the screen when always on top.
 - `snow_measure.py` and `zorder_check.py` check processor use, click-through and stacking.

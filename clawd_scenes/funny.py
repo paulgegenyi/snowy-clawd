@@ -301,8 +301,8 @@ def tangled_draw(t, live, p, rects, front, glyphs):
 def tangled_lift(t, base_t, p, rects, front, glyphs):
     """Lifted still wrapped up; the lights flash all together and the lead pulls tight."""
     light_box(rects)
-    p.update(x=TX, eyes="big", glint=LIGHTS[(t // 2) % len(LIGHTS)])
-    tangle(front, p, t // 2, "flash", sag=0.3)
+    p.update(x=TX, eyes="big", glint=LIGHTS[(t // 4) % len(LIGHTS)])
+    tangle(front, p, t // 4, "flash", sag=0.3)
     glyphs.append((23.0, 0.5, "sparkly!", PURPLE_TEXT))
     room(rects, front)
 
@@ -311,7 +311,7 @@ def tangled_pet(t, base_t, p, rects, front, glyphs):
     """A click tickles him through the lights: he giggles and they chase round him."""
     light_box(rects)
     p.update(x=TX, legs="tuck", eyes="happy", squish=(t // 2) % 2 == 1, mouth=(t // 2) % 2 == 0 and t < 18)
-    tangle(front, p, t, "chase")
+    tangle(front, p, t // 2, "chase")
     glyphs.append((22.0, 0.9, "tee-hee!", BODY))
     for i, (sx, sy) in enumerate([(TX + 1.0, 2.4), (TX + 17.0, 2.8), (TX + 8.0, 1.4)]):
         if (t + i * 2) % 6 < 3:
@@ -507,7 +507,7 @@ def juggle_pet(t, base_t, p, rects, front, glyphs):
         tx, ty = stack[k]
         snowball(front, sx + (tx - sx) * f, sy + (ty - sy) * f - 1.2 * f * (1 - f))
     if t >= 10:
-        glyphs.append((JX + 15.0, 0.1, "nailed it", GOLD_TEXT))
+        glyphs.append((JX + 16.6, 0.1, "nailed it", GOLD_TEXT))
     room(rects, front)
 
 

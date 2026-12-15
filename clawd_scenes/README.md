@@ -36,8 +36,10 @@ def pet(t, base_t, p, rects, front, glyphs): ...
   and a reaction of this scene's own (a teapot lid that pops, a cat that purrs...). Every scene's click
   and lift must be different from every other scene's.
 
-The coordinates, his pose keys, the colours and the helpers (`mix`, `float_hearts`, `ball`, `disc`)
-are described at the top of `clawd_kit.py`; `from clawd_kit import *` brings them in.
+The coordinates, his pose keys, the colours and the helpers (`mix`, `float_hearts`, `ball`, `disc`, `paw`,
+`tilt`, `along`) are described at the top of `clawd_kit.py`; `from clawd_kit import *` brings them in.
+When he uses something (drinks, pours, writes), let his paw do it: bring the cup to his mouth, the teapot
+up by its handle. A prop that moves by itself while he stands beside it looks wrong.
 
 ## The bar
 
@@ -47,4 +49,5 @@ are described at the top of `clawd_kit.py`; `from clawd_kit import *` brings the
 - Cozy, cute or funny, never creepy. Animate something every second or two; loop seamlessly.
 - Keep his eyes uncovered (unless closing them is the joke) and everything inside the 40 x 9 room.
 - Words are short (at most about 10 characters) and sparing.
-- Look at it: `python checks/scene_preview.py <module> <folder>` writes a contact sheet and GIFs.
+- Look at it: `python checks/scene_preview.py <module> <folder>` writes a contact sheet and GIFs, and
+  `python checks/filmstrip.py <key> <draw|dangle|pet> <out.png>` shows a motion frame by frame.

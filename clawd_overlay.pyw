@@ -77,7 +77,6 @@ WORKING_SECONDS = 20      # a conversation file written this recently means Clau
 SHADOW_COLOUR = "#000000"  # his very slight drop shadow: black, drawn in a 25% dot pattern so the rest stays see-through
 SHADOW_DOTS = "gray25"
 SHADOW_MIN = 5             # pixels: specks smaller than this (snowflakes, sparkles) cast no shadow
-BODY_SHADE = "#b8603f"
 SCREEN_GLOW = "#9fc3e8"
 LID_SHINE = "#e3e7ec"
 KEY_EDGE = "#7d838c"
@@ -106,7 +105,7 @@ LENGTH = {
     "read": (70, 100), "dance": (54, 72), "catch": (60, 60), "snowman": (96, 96), "tree": (110, 110),
     "think": (40, 40), "walk": (45, 45), "yawn": (30, 30), "type": (80, 80), "celebrate": (36, 36),
     "pet": (26, 26), "dangle": (10**9, 10**9),
-    "fireplace": (48, 48), "cocoa_sip": (70, 70), "cocoa_hold": (40, 40), "lights": (60, 60), "bed": (84, 84),
+    "fireplace": (48, 48), "cocoa_sip": (70, 70), "cocoa_hold": (96, 96), "lights": (60, 60), "bed": (84, 84),
 }
 HOLD = {"snowman", "tree", "catch"}          # these build up, then keep the finished picture
 ONCE = {"look", "celebrate", "pet", "dangle"}  # these play once, never on a loop
@@ -452,13 +451,36 @@ def draw_blanket(front, x, y, breathe=False, swing=0):
         front.append((x + 0.8 + k * 1.2 + swing * (0.25 if k % 2 else 0.15), y + 5.02, 0.32, 0.4 if k % 2 else 0.3, BLANKET_LINE))
 
 
-def draw_cocoa(front, mx, my, t, steaming):
-    """A cream Christmas mug with red stripes, hot chocolate and two marshmallows."""
-    front += [(mx - 0.2, my - 0.1, 3.9, 2.75, MUG_EDGE), (mx, my, 3.5, 2.5, MUG_CREAM),
-              (mx, my + 0.95, 3.5, 0.3, HAT), (mx, my + 1.65, 3.5, 0.3, HAT),
-              (mx + 3.5, my + 0.45, 0.9, 0.35, MUG_EDGE), (mx + 4.05, my + 0.45, 0.35, 1.4, MUG_EDGE),
-              (mx + 3.5, my + 1.5, 0.9, 0.35, MUG_EDGE),
-              (mx + 0.25, my, 3.0, 0.45, COCOA), (mx + 0.45, my - 0.2, 0.8, 0.4, MARSH), (mx + 1.9, my - 0.15, 0.8, 0.35, MARSH)]
+def mug_in_paw(front, p, x, y, mx, my, lean, mug, handle):
+    """His right paw holding a mug: at his side on his arm; anywhere else by the
+    handle, his arm reaching there from his shoulder."""
+    if abs(mx - (x + 17.5)) < 0.01 and abs(my - (y + 1.25)) < 0.01:
+        p["right"] = "hold"
+        mug()
+        return
+    p["right"] = "none"
+    px, py = mx + handle[0], my + handle[1]
+    if px > x + 14.6:
+        front.append((x + 15, py - 0.05, px - x - 14.6, 0.75, BODY))
+    mug()
+    paw(front, px, py)
+
+
+def draw_cocoa(front, mx, my, t, steaming, lean=0.0, inside=True):
+    """A cream Christmas mug with red stripes, hot chocolate and two marshmallows;
+    tipped to his mouth when `lean` is set; seen from the side, its inside out
+    of sight, when `inside` is off."""
+    mug = [(mx - 0.2, my - 0.1, 3.9, 2.75, MUG_EDGE), (mx, my, 3.5, 2.5, MUG_CREAM),
+           (mx, my + 0.95, 3.5, 0.3, HAT), (mx, my + 1.65, 3.5, 0.3, HAT),
+           (mx + 3.5, my + 0.45, 0.9, 0.35, MUG_EDGE), (mx + 4.05, my + 0.45, 0.35, 1.4, MUG_EDGE),
+           (mx + 3.5, my + 1.5, 0.9, 0.35, MUG_EDGE)]
+    if lean:
+        front += tilt(mug, my + 2.65, lean)
+        return
+    front += mug
+    if inside:
+        front += [(mx + 0.25, my, 3.0, 0.45, COCOA), (mx + 0.45, my - 0.2, 0.8, 0.4, MARSH),
+                  (mx + 1.9, my - 0.15, 0.8, 0.35, MARSH)]
     if steaming:
         for i in range(3):
             phase = (t + i * 11) % 33
@@ -466,20 +488,52 @@ def draw_cocoa(front, mx, my, t, steaming):
                 front.append((mx + 0.3 + i * 1.1 + (0.4 if (phase // 5) % 2 else 0), my - 0.6 - phase * 0.09, 0.6, 0.35, STEAM))
 
 
+def draw_coffee(front, mx, my, t, steaming, lean=0.0):
+    """His red coffee mug; tipped to his mouth when `lean` is set."""
+    mug = [(mx, my, 3, 2.25, MUG), (mx + 3, my + 0.5, 0.75, 1, MUG)]
+    if lean:
+        front += tilt(mug + [(mx, my, 3, 0.3, COFFEE)], my + 2.25, lean)
+        return
+    front += mug + [(mx, my, 3, 0.55, COFFEE)]
+    if steaming:
+        puff = (t // 4) % 2
+        front += [(mx + 1, my - 1, 0.75, 0.6, STEAM), (mx + (0.25 if puff else 1.75), my - 1.8, 0.75, 0.6, STEAM)]
+
+
+# Where each mug is over a loop: (tick, across from him, down from his top, how far it is tipped).
+COFFEE_SIP = [(0, 17.5, 1.25, 0), (19, 17.5, 1.25, 0), (21, 14.0, 2.2, 0), (23, 8.6, 2.2, 0), (25, 8.6, 2.2, 0.3),
+              (35, 8.6, 2.2, 0.3), (37, 8.6, 2.2, 0), (39, 14.0, 2.2, 0), (41, 17.5, 1.25, 0)]
+COCOA_SIP = [(0, 17.5, 1.25, 0), (15, 17.5, 1.25, 0), (17, 14.6, 2.6, 0), (19, 11.3, 2.6, 0), (27, 11.3, 2.6, 0),
+             (29, 8.5, 2.1, 0.15), (30, 8.5, 2.1, 0.3), (41, 8.5, 2.1, 0.3), (43, 8.5, 2.1, 0), (45, 14.0, 2.2, 0),
+             (47, 17.5, 1.25, 0)]
+COCOA_HANDLE, COFFEE_HANDLE = (3.45, 0.8), (2.85, 0.65)
+
+
+def hold_cocoa(front, p, x, y, t):
+    """Both paws round the warm mug in front of his tummy, the steam curling up past his face."""
+    mx, my = x + 7.25, y + 2.3
+    p.update(left="none", right="none")
+    draw_cocoa(front, mx, my, t, True, inside=False)
+    paw(front, mx - 0.75, my + 1.0)
+    paw(front, mx + 3.3, my + 0.85)
+
+
 def wire_y(x):
     k = (x % 20) / 20
     return 0.3 + 1.3 * 4 * k * (1 - k)
 
 
-def draw_lights(rects, glyphs, t, flash=None):
+def draw_lights(rects, glyphs, t, chase=None):
+    """The string of fairy lights; `chase` is the bulb a white glint is running along."""
     for step in range(80):
         x = step * 0.5
         rects.append((x, wire_y(x + 0.25), 0.5, 0.2, WIRE))
     for i in range(15):
         bx = 1.5 + 2.6 * i
         by = wire_y(bx + 0.4) + 0.15
-        rects += [(bx + 0.1, by, 0.6, 0.3, SOCKET), (bx, by + 0.3, 0.8, 0.8, flash or LIGHTS[(i + t // 5) % len(LIGHTS)])]
-        if (i * 5 + t // 3) % 9 == 0:
+        rects += [(bx + 0.1, by, 0.6, 0.3, SOCKET),
+                  (bx, by + 0.3, 0.8, 0.8, "#fff6d5" if i == chase else LIGHTS[(i + t // 5) % len(LIGHTS)])]
+        if i != chase and (i * 5 + t // 3) % 9 == 0:
             rects.append((bx + 0.15, by + 0.4, 0.3, 0.25, "#ffffff"))
     which = (t // 4) % 15
     if (t // 4) % 3 == 0:
@@ -530,12 +584,10 @@ def picked_up(base, t, p, rects, front, glyphs):
         draw_blanket(front, p["x"], y, swing=1 if (t // 3) % 2 else -1)
         glyphs.append((x + 15, 0.4, "brr!", ICE))
     elif origin == "cocoa_sip":
-        p.update(left="side", right="hold", eyes="closed", legs=slow_legs, hat=True)
-        draw_cocoa(front, x + 17.0, y + 0.5, t, False)
-        for i in range(2):
-            phase = (t + i * 6) % 12
-            front.append((x + 17.6 + i * 1.6, y + 3.1 + phase * 0.35, 0.4, 0.35, COCOA))
-        glyphs.append((x + 22.5, 0.4, "slurp", COCOA))
+        p.update(eyes="closed", legs=slow_legs, hat=True)  # carried off mid-sip, and still sipping
+        mug_in_paw(front, p, x, y, x + 8.5, y + 2.1, 0.3, lambda: draw_cocoa(front, x + 8.5, y + 2.1, t, False, 0.3),
+                   COCOA_HANDLE)
+        glyphs.append((x + 17, 0.8, "slurp", "#e6a77d"))
     elif origin == "cocoa_hold":
         p.update(eyes="up", hat=True)
         draw_cocoa(front, x + 7.2 + (0.3 if (t // 3) % 2 else -0.3), y - 2.65, t, True)
@@ -551,13 +603,8 @@ def picked_up(base, t, p, rects, front, glyphs):
     elif origin == "lights":
         draw_lights(rects, glyphs, live)
         x += 10
-        p.update(x=x, right="out", eyes="big", glint=LIGHTS[t % len(LIGHTS)])
-        sway = 0.4 if (t // 3) % 2 else -0.4
-        for k in range(7):
-            wx, wy = x + 18 + k * 0.5 + sway * k / 6, y + 1.6 + k * 0.6
-            front.append((wx, wy, 0.5, 0.2, WIRE))
-            if k % 2:
-                front += [(wx, wy + 0.2, 0.6, 0.25, SOCKET), (wx - 0.1, wy + 0.45, 0.8, 0.75, LIGHTS[(k + t) % len(LIGHTS)])]
+        p.update(x=x, eyes="big", glint=LIGHTS[(live // 5 + 2) % len(LIGHTS)], mouth_o=True, legs=slow_legs)
+        glyphs.append((x + 17, 3.2, "so pretty!", GOLD))
     elif origin == "bed":
         draw_bed(rects, front, False, empty=True)
         x += 2
@@ -642,21 +689,26 @@ def petted(base, t, st, p, rects, front, glyphs):
         draw_blanket(front, p["x"], y + 0.6, breathe=t % 4 < 2)
         float_hearts(glyphs, t, [(x + 8, 2.3), (x + 11, 2.1), (x + 14, 2.3)])
     elif origin == "cocoa_sip":
-        sipping = t < 14
-        p.update(hat=True, right="hold", eyes="closed" if sipping else "happy")
-        draw_cocoa(front, x + 17.0, y + 1.25 - (0.75 if sipping else 0), t, not sipping)
-        if not sipping:
-            front.append((x + 7.2, y + 2.15, 3.6, 0.3, COCOA))
-            glyphs.append((x + 22, 0.5, "mmm", COCOA))
-        float_hearts(glyphs, t, [(x + 24, 2.6)], start=12)
+        p.update(hat=True, eyes="happy")  # raises his mug to you
+        if t < 20:
+            mx, my = x + 14.3, y - 2.9 - (0.3 if t in (2, 3) else 0)
+            p["right"] = "up"
+            draw_cocoa(front, mx, my, t, False)
+            glyphs.append((x + 19.5, 0.6, "cheers!", "#e6a77d"))
+            if 2 <= t < 8 and t % 2 == 0:
+                glyphs.append((mx - 1.2, my - 0.2, "✦", GOLD))
+        else:
+            mug_in_paw(front, p, x, y, x + 17.5, y + 1.25, 0, lambda: draw_cocoa(front, x + 17.5, y + 1.25, t, True),
+                       COCOA_HANDLE)
+        float_hearts(glyphs, t, [(x + 23, 2.6)], start=8)
     elif origin == "cocoa_hold":
-        mx, my = x + 17.5, y + 1.25
-        p.update(hat=True, right="hold", eyes="up" if t < 11 else "happy")
-        draw_cocoa(front, mx, my, t, True)
+        mx, my = x + 7.25, y + 2.3
+        p.update(hat=True, eyes="up" if t < 11 else "happy")
+        hold_cocoa(front, p, x, y, t)
         arc = [0, -0.8, -1.5, -2.0, -2.3, -2.4, -2.3, -2.0, -1.5, -0.8, 0]
         if t < len(arc):
             front.append((mx + 1.3, my - 0.35 + arc[t], 0.8, 0.4, MARSH))
-        float_hearts(glyphs, t, [(x + 23, 2.2), (x + 16, 0.8)], start=10)
+        float_hearts(glyphs, t, [(x + 17, 2.2), (x + 20, 1.2)], start=10)
     elif origin == "coffee":
         mx, my = x + 17.5, y + 1.25
         p.update(right="hold", eyes="happy")
@@ -664,12 +716,11 @@ def petted(base, t, st, p, rects, front, glyphs):
         if t < 22:
             glyphs.append((mx + 0.6, my - 1.6 - t * 0.07, "♥", STEAM))
     elif origin == "lights":
-        colour = LIGHTS[(t // 2) % len(LIGHTS)]
-        p.update(x=x + 10, eyes="big", glint=colour, mouth_o=True, y=y + lift)
-        draw_lights(rects, glyphs, t, flash=colour)
-        for i, (sx, sy) in enumerate([(x + 9.5, 1.8), (x + 27.5, 2.0), (x + 18.5, 0.9)]):
-            if (t + i * 3) % 8 < 4:
-                glyphs.append((sx, sy, "✦", colour))
+        live = base["at"] + t  # the bulbs carry on as they were; a white glint runs along them
+        p.update(x=x + 10, eyes="big", glint=LIGHTS[(live // 5 + 2) % len(LIGHTS)], mouth_o=True, y=y + lift)
+        draw_lights(rects, glyphs, live, chase=t * 15 // 25 if t < 25 else None)
+        if 10 <= t < 22:
+            glyphs.append((x + 27, 3.2, "ooh!", GOLD))
     elif origin == "bed":
         p.update(x=x + 2, y=y - 0.4, eyes="wink" if 4 <= t < 16 else "closed", hat="night",
                  left="none", right="none", legs="tuck")
@@ -689,7 +740,7 @@ def petted(base, t, st, p, rects, front, glyphs):
         ornaments, star = tree_progress(bt)
         draw_tree(rects, glyphs, ornaments, star, t)
         for i, (ox, oy) in enumerate(ORNAMENT_SPOTS[:ornaments]):
-            rects.append((ox, oy, 0.75, 0.6, ORNAMENTS[(i + t // 2) % len(ORNAMENTS)]))
+            rects.append((ox, oy, 0.75, 0.6, ORNAMENTS[(i + t // 4) % len(ORNAMENTS)]))
         for i, (sx, sy) in enumerate([(24.5, 2.5), (31.5, 4.0), (26.0, 5.5)]):
             if (t + i * 2) % 6 < 3:
                 glyphs.append((sx, sy, "✦", GOLD))
@@ -774,14 +825,17 @@ def scene(st):
         if p["y"] < CY:
             p.update(left="up", right="up")
     elif act == "coffee":
-        sip = 30 <= t < 46
-        mx, my = CX + 17.5, CY + 1.25 - (0.75 if sip else 0)
-        p.update(right="hold", eyes="closed" if sip else "right" if t < 30 else "happy")
-        front += [(mx, my, 3, 2.25, MUG), (mx, my, 3, 0.55, COFFEE), (mx + 3, my + 0.5, 0.75, 1, MUG)]
-        puff = (t // 4) % 2
-        front += [(mx + 1, my - 1, 0.75, 0.6, STEAM), (mx + (0.25 if puff else 1.75), my - 1.8, 0.75, 0.6, STEAM)]
-        if 38 <= t < 56:
-            glyphs.append((CX + 21.5, 2 - (t - 38) / 9, "♥", HEART))
+        # Sleepy, lifts the mug to his mouth, a long sip, and the coffee wakes him up.
+        dx, dy, lean = along(t, COFFEE_SIP)
+        mx, my = CX + dx, CY + dy
+        resting = t < 19 or t >= 41
+        p.update(eyes="closed" if 23 <= t < 37 else "wide" if 41 <= t < 48 else "happy" if 48 <= t < 58 else "sleepy",
+                 blink=t == 10)
+        mug_in_paw(front, p, CX, CY, mx, my, lean, lambda: draw_coffee(front, mx, my, raw, resting, lean), COFFEE_HANDLE)
+        if 41 <= t < 48:
+            glyphs.append((CX + 16, 0.4, "!", GOLD))
+        if 48 <= t < 62:
+            glyphs.append((CX + 21.5, 2 - (t - 48) / 9, "♥", HEART))
     elif act == "read":
         moment = raw % 60
         flipping = moment >= 48
@@ -862,20 +916,30 @@ def scene(st):
         draw_blanket(front, p["x"], CY + 0.6, (raw // 12) % 2 == 1)
         if 30 <= t < 46 and mix(raw // 48) % 2 == 0:  # some of his happy moments, not all
             float_hearts(glyphs, t, [(p["x"] + 8, 2.3), (p["x"] + 11, 2.1)], start=30)
-    elif act in ("cocoa_hold", "cocoa_sip"):
-        lift, sipping = 0.0, False
-        if act == "cocoa_sip":
-            lift = (t - 24) * 0.15 if 25 <= t < 30 else 0.75 if 30 <= t < 44 else (48 - t) * 0.19 if 44 <= t < 48 else 0.0
-            sipping = 28 <= t < 46
-            eyes = "closed" if sipping else "happy" if t >= 48 else "right"
-        else:
-            eyes = "right" if t < 12 else "happy"
-        p.update(hat=True, right="hold", eyes=eyes, blink=t == 8)
-        draw_cocoa(front, CX + 17.5 - (0.5 if sipping else 0), CY + 1.25 - lift, raw, not sipping)
-        if act == "cocoa_sip" and 48 <= t < 66:
+    elif act == "cocoa_sip":
+        # Lifts it, blows on it, sips, and comes away with a chocolate moustache.
+        dx, dy, lean = along(t, COCOA_SIP)
+        mx, my = CX + dx, CY + dy
+        blowing = 19 <= t < 28
+        p.update(hat=True, blink=t == 8, mouth_o=blowing,
+                 eyes="closed" if 29 <= t < 43 else "happy" if 47 <= t < 66 else "right")
+        mug_in_paw(front, p, CX, CY, mx, my, lean, lambda: draw_cocoa(front, mx, my, raw, t < 19 or t >= 47, lean),
+                   COCOA_HANDLE)
+        if blowing:
+            for i in range(3):
+                phase = (t - 19 + i * 3) % 9
+                front.append((mx + 0.8 + i * 0.9 + phase * 0.45, my - 0.5 - phase * 0.12, 0.6, 0.3, STEAM))
+        if 47 <= t < 66:
             front.append((CX + 7.2, CY + 2.15, 3.6, 0.3, COCOA))
-        if act == "cocoa_sip" and 50 <= t < 66:
+        if 50 <= t < 66:
             glyphs.append((CX + 23, 2.2 - (t - 50) / 9, "♥", HEART))
+    elif act == "cocoa_hold":
+        # Warming both paws on the mug: no drinking, just cosy.
+        p.update(hat=True, eyes="closed" if 24 <= t < 40 or 72 <= t else "open" if 62 <= t < 72 else "happy",
+                 blink=t == 66)
+        hold_cocoa(front, p, CX, CY, raw)
+        if 44 <= t < 60:
+            glyphs.append((CX + 17, 2.4 - (t - 44) / 8, "♥", HEART))
     elif act == "lights":
         p.update(x=CX + 10, eyes="big", glint=LIGHTS[(raw // 5 + 2) % len(LIGHTS)], mouth_o=t % 60 >= 40,
                  blink=t % 60 == 33)
