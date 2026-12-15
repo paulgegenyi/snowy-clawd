@@ -560,7 +560,22 @@ def draw_bed(rects, front, breathe, snug=False, empty=False):
 
 
 def tree_progress(t):
-    return min(len(ORNAMENT_SPOTS), max(0, (t - 10) // 11)), t >= 92
+    """Ornaments on the tree at tick t, and whether the star is up: he tosses
+    one from his paw every 11 ticks from tick 10, and it counts once it lands
+    four ticks later; the star goes up last, at 91."""
+    return min(len(ORNAMENT_SPOTS), max(0, (t - 3) // 11)), t >= 91
+
+
+def tossed(front, t):
+    """The ornament (or, last, the star) flying from his paw to its spot on the tree."""
+    n, k = (t - 10) // 11, (t - 10) % 11
+    if not 10 <= t < 91 or k > 3:
+        return
+    sx, sy = CX + 17.6, CY + 1.4
+    tx, ty = ORNAMENT_SPOTS[n] if n < len(ORNAMENT_SPOTS) else (28.25, 0.0)
+    f = k / 4
+    x, y = sx + (tx - sx) * f, sy + (ty - sy) * f - 2.5 * f * (1 - f)
+    front.append((x, y, 0.75, 0.6, ORNAMENTS[n]) if n < len(ORNAMENT_SPOTS) else (x, y, 1, 0.75, GOLD))
 
 
 def snowman_stage(t):
@@ -825,17 +840,14 @@ def scene(st):
         if p["y"] < CY:
             p.update(left="up", right="up")
     elif act == "coffee":
-        # Sleepy, lifts the mug to his mouth, a long sip, and the coffee wakes him up.
+        # Sleepy, lifts the mug to his mouth for a long sip, and is content.
         dx, dy, lean = along(t, COFFEE_SIP)
         mx, my = CX + dx, CY + dy
         resting = t < 19 or t >= 41
-        p.update(eyes="closed" if 23 <= t < 37 else "wide" if 41 <= t < 48 else "happy" if 48 <= t < 58 else "sleepy",
-                 blink=t == 10)
+        p.update(eyes="closed" if 23 <= t < 37 else "happy" if 41 <= t < 58 else "sleepy", blink=t == 10)
         mug_in_paw(front, p, CX, CY, mx, my, lean, lambda: draw_coffee(front, mx, my, raw, resting, lean), COFFEE_HANDLE)
-        if 41 <= t < 48:
-            glyphs.append((CX + 16, 0.4, "!", GOLD))
-        if 48 <= t < 62:
-            glyphs.append((CX + 21.5, 2 - (t - 48) / 9, "♥", HEART))
+        if 44 <= t < 58:
+            glyphs.append((CX + 21.5, 2 - (t - 44) / 9, "♥", HEART))
     elif act == "read":
         moment = raw % 60
         flipping = moment >= 48
@@ -868,13 +880,13 @@ def scene(st):
         if raw % 18 < 6:
             glyphs.append((30, 0.5, "✦", GOLD))
     elif act == "tree":
-        ornaments = min(len(ORNAMENT_SPOTS), max(0, (t - 10) // 11))
-        star = t >= 92
-        reaching = 10 <= t < 92 and (t - 10) % 11 < 4
+        ornaments, star = tree_progress(t)
+        reaching = 10 <= t < 91 and (t - 10) % 11 < 4
         p.update(hat=True, right="out" if reaching else "side", eyes="happy" if star else "right" if reaching else "open")
         if star and raw % 10 < 5 and raw < 130:
             p.update(left="up", right="up")
         draw_tree(rects, glyphs, ornaments, star, raw)
+        tossed(front, t)
     elif act == "think":
         p["eyes"] = "up" if t < 26 else "wide"
         glyphs.append((CX + 16, 0.5, "?" if t < 26 else "!", ZZZ if t < 26 else GOLD))

@@ -57,7 +57,7 @@ POUR = [(0, 21.3, 5.2, 0), (9, 21.3, 5.2, 0), (13, 22.8, 4.0, 1), (27, 22.8, 4.0
 def pot_in_paw(rects, front, p, x, y, px, py, tip, lid_up=0.0):
     """The teapot with its handle in his right paw, his arm reaching up to it when it is lifted."""
     teapot(rects, px, py, lid_up, tip)
-    if (px, py) == POT_REST:
+    if abs(px - POT_REST[0]) < 0.01 and abs(py - POT_REST[1]) < 0.01:
         p["right"] = "hold"
         return
     p["right"] = "none"
@@ -87,7 +87,7 @@ def draw(t, live, p, rects, front, glyphs):
 def lift(t, base_t, p, rects, front, glyphs):
     """Carried off with the teapot still in his paw, dripping."""
     table(rects)
-    cup(rects, *CUP_AT, full=28 <= base_t)
+    cup(rects, *CUP_AT, full=19 <= base_t)
     x, y = p["x"], p["y"]
     px, py = x + 20.3, y + 2.2
     teapot(front, px, py)
@@ -102,7 +102,7 @@ def pet(t, base_t, p, rects, front, glyphs):
     table(rects)
     arc = [0, 0.4, 0.8, 1.1, 1.3, 1.3, 1.1, 0.8, 0.4, 0]
     pot_in_paw(rects, front, p, p["x"], p["y"], *POT_REST, 0, lid_up=arc[t] if t < len(arc) else 0)
-    cup(rects, *CUP_AT, full=28 <= base_t)
+    cup(rects, *CUP_AT, full=19 <= base_t)
     p.update(eyes="happy")
     if 2 <= t < 20:
         glyphs.append((POT_REST[0] - 0.4, 3.4 - (t - 2) * 0.12, "♥", STEAM))
