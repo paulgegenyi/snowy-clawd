@@ -451,31 +451,32 @@ def draw_blanket(front, x, y, breathe=False, swing=0):
         front.append((x + 0.8 + k * 1.2 + swing * (0.25 if k % 2 else 0.15), y + 5.02, 0.32, 0.4 if k % 2 else 0.3, BLANKET_LINE))
 
 
-def mug_in_paw(front, p, x, y, mx, my, lean, mug, handle):
+def mug_in_paw(front, p, x, y, mx, my, turn, mug, handle):
     """His right paw holding a mug: at his side on his arm; anywhere else by the
-    handle, his arm reaching there from his shoulder."""
-    if abs(mx - (x + 17.5)) < 0.01 and abs(my - (y + 1.25)) < 0.01:
+    handle (turned with the mug), his arm reaching there from his shoulder."""
+    if abs(mx - (x + 17.5)) < 0.01 and abs(my - (y + 1.25)) < 0.01 and not turn:
         p["right"] = "hold"
         mug()
         return
     p["right"] = "none"
-    px, py = mx + handle[0], my + handle[1]
+    px, py = turn_point(mx + handle[0] + 0.6, my + handle[1] + 0.31, mx, my, turn)
+    px, py = px - 0.6, py - 0.31
     if px > x + 14.6:
         front.append((x + 15, py - 0.05, px - x - 14.6, 0.75, BODY))
     mug()
     paw(front, px, py)
 
 
-def draw_cocoa(front, mx, my, t, steaming, lean=0.0, inside=True):
+def draw_cocoa(front, mx, my, t, steaming, turn=0, inside=True):
     """A cream Christmas mug with red stripes, hot chocolate and two marshmallows;
-    tipped to his mouth when `lean` is set; seen from the side, its inside out
-    of sight, when `inside` is off."""
+    turned `turn` degrees about its rim's left corner (mx, my) to tip it to his
+    mouth; seen from the side, its inside out of sight, when `inside` is off."""
     mug = [(mx - 0.2, my - 0.1, 3.9, 2.75, MUG_EDGE), (mx, my, 3.5, 2.5, MUG_CREAM),
            (mx, my + 0.95, 3.5, 0.3, HAT), (mx, my + 1.65, 3.5, 0.3, HAT),
            (mx + 3.5, my + 0.45, 0.9, 0.35, MUG_EDGE), (mx + 4.05, my + 0.45, 0.35, 1.4, MUG_EDGE),
            (mx + 3.5, my + 1.5, 0.9, 0.35, MUG_EDGE)]
-    if lean:
-        front += tilt(mug, my + 2.65, lean)
+    if turn:
+        front += turned(mug, mx, my, turn)
         return
     front += mug
     if inside:
@@ -488,11 +489,11 @@ def draw_cocoa(front, mx, my, t, steaming, lean=0.0, inside=True):
                 front.append((mx + 0.3 + i * 1.1 + (0.4 if (phase // 5) % 2 else 0), my - 0.6 - phase * 0.09, 0.6, 0.35, STEAM))
 
 
-def draw_coffee(front, mx, my, t, steaming, lean=0.0):
-    """His red coffee mug; tipped to his mouth when `lean` is set."""
+def draw_coffee(front, mx, my, t, steaming, turn=0):
+    """His red coffee mug; turned `turn` degrees about its rim's left corner (mx, my) to tip it to his mouth."""
     mug = [(mx, my, 3, 2.25, MUG), (mx + 3, my + 0.5, 0.75, 1, MUG)]
-    if lean:
-        front += tilt(mug + [(mx, my, 3, 0.3, COFFEE)], my + 2.25, lean)
+    if turn:
+        front += turned(mug + [(mx, my, 3, 0.3, COFFEE)], mx, my, turn)
         return
     front += mug + [(mx, my, 3, 0.55, COFFEE)]
     if steaming:
@@ -500,11 +501,12 @@ def draw_coffee(front, mx, my, t, steaming, lean=0.0):
         front += [(mx + 1, my - 1, 0.75, 0.6, STEAM), (mx + (0.25 if puff else 1.75), my - 1.8, 0.75, 0.6, STEAM)]
 
 
-# Where each mug is over a loop: (tick, across from him, down from his top, how far it is tipped).
-COFFEE_SIP = [(0, 17.5, 1.25, 0), (19, 17.5, 1.25, 0), (21, 14.0, 2.2, 0), (23, 8.6, 2.2, 0), (25, 8.6, 2.2, 0.3),
-              (35, 8.6, 2.2, 0.3), (37, 8.6, 2.2, 0), (39, 14.0, 2.2, 0), (41, 17.5, 1.25, 0)]
+# Where each mug is over a loop: (tick, its rim's left corner across from him and down from his top,
+# degrees it is turned; minus tips the rim to his mouth).
+COFFEE_SIP = [(0, 17.5, 1.25, 0), (19, 17.5, 1.25, 0), (21, 14.0, 2.2, 0), (23, 9.6, 2.8, -20), (25, 8.8, 3.0, -50),
+              (35, 8.8, 3.0, -50), (37, 9.6, 2.8, -20), (39, 14.0, 2.2, 0), (41, 17.5, 1.25, 0)]
 COCOA_SIP = [(0, 17.5, 1.25, 0), (15, 17.5, 1.25, 0), (17, 14.6, 2.6, 0), (19, 11.3, 2.6, 0), (27, 11.3, 2.6, 0),
-             (29, 8.5, 2.1, 0.15), (30, 8.5, 2.1, 0.3), (41, 8.5, 2.1, 0.3), (43, 8.5, 2.1, 0), (45, 14.0, 2.2, 0),
+             (29, 9.4, 2.8, -20), (31, 8.6, 3.0, -48), (41, 8.6, 3.0, -48), (43, 9.4, 2.8, -20), (45, 14.0, 2.2, 0),
              (47, 17.5, 1.25, 0)]
 COCOA_HANDLE, COFFEE_HANDLE = (3.45, 0.8), (2.85, 0.65)
 
@@ -600,7 +602,7 @@ def picked_up(base, t, p, rects, front, glyphs):
         glyphs.append((x + 15, 0.4, "brr!", ICE))
     elif origin == "cocoa_sip":
         p.update(eyes="closed", legs=slow_legs, hat=True)  # carried off mid-sip, and still sipping
-        mug_in_paw(front, p, x, y, x + 8.5, y + 2.1, 0.3, lambda: draw_cocoa(front, x + 8.5, y + 2.1, t, False, 0.3),
+        mug_in_paw(front, p, x, y, x + 8.6, y + 3.0, -48, lambda: draw_cocoa(front, x + 8.6, y + 3.0, t, False, -48),
                    COCOA_HANDLE)
         glyphs.append((x + 17, 0.8, "slurp", "#e6a77d"))
     elif origin == "cocoa_hold":
@@ -841,11 +843,11 @@ def scene(st):
             p.update(left="up", right="up")
     elif act == "coffee":
         # Sleepy, lifts the mug to his mouth for a long sip, and is content.
-        dx, dy, lean = along(t, COFFEE_SIP)
+        dx, dy, turn = along(t, COFFEE_SIP)
         mx, my = CX + dx, CY + dy
         resting = t < 19 or t >= 41
         p.update(eyes="closed" if 23 <= t < 37 else "happy" if 41 <= t < 58 else "sleepy", blink=t == 10)
-        mug_in_paw(front, p, CX, CY, mx, my, lean, lambda: draw_coffee(front, mx, my, raw, resting, lean), COFFEE_HANDLE)
+        mug_in_paw(front, p, CX, CY, mx, my, turn, lambda: draw_coffee(front, mx, my, raw, resting, turn), COFFEE_HANDLE)
         if 44 <= t < 58:
             glyphs.append((CX + 21.5, 2 - (t - 44) / 9, "♥", HEART))
     elif act == "read":
@@ -930,12 +932,12 @@ def scene(st):
             float_hearts(glyphs, t, [(p["x"] + 8, 2.3), (p["x"] + 11, 2.1)], start=30)
     elif act == "cocoa_sip":
         # Lifts it, blows on it, sips, and comes away with a chocolate moustache.
-        dx, dy, lean = along(t, COCOA_SIP)
+        dx, dy, turn = along(t, COCOA_SIP)
         mx, my = CX + dx, CY + dy
         blowing = 19 <= t < 28
         p.update(hat=True, blink=t == 8, mouth_o=blowing,
                  eyes="closed" if 29 <= t < 43 else "happy" if 47 <= t < 66 else "right")
-        mug_in_paw(front, p, CX, CY, mx, my, lean, lambda: draw_cocoa(front, mx, my, raw, t < 19 or t >= 47, lean),
+        mug_in_paw(front, p, CX, CY, mx, my, turn, lambda: draw_cocoa(front, mx, my, raw, t < 19 or t >= 47, turn),
                    COCOA_HANDLE)
         if blowing:
             for i in range(3):
@@ -975,6 +977,26 @@ def scene(st):
 
 
 # ---- Is Claude working? ----
+
+def shape_heights(boxes):
+    """How tall the shape each box belongs to is, in pixels. A round or turned
+    thing (a snowball, a tipped cup) is drawn as a stack of thin strips of one
+    colour; the stack counts as one shape, so it casts a shadow like a box of
+    the same size would, while real specks stay shadowless."""
+    heights = [0] * len(boxes)
+    start = 0
+    for i in range(1, len(boxes) + 1):
+        if i < len(boxes):
+            (a0, b0, a1, b1, colour, _), (x0, y0, x1, y1, c, _) = boxes[i - 1], boxes[i]
+            if c == colour and b0 <= y0 <= b1 and x0 < a1 and x1 > a0:
+                continue
+        top = min(box[1] for box in boxes[start:i])
+        bottom = max(box[3] for box in boxes[start:i])
+        for k in range(start, i):
+            heights[k] = bottom - top
+        start = i
+    return heights
+
 
 def claude_is_working():
     """True while any Claude Code conversation file was written in the last few seconds."""
@@ -1480,8 +1502,9 @@ class Clawd:
             if x1 > x0 and y1 > y0:
                 boxes.append((x0, y0, x1, y1, colour, ""))
         dx, dy = self.shadow_offset
-        boxes = [(x0 + dx, y0 + dy, x1 + dx, y1 + dy, SHADOW_COLOUR, SHADOW_DOTS) for x0, y0, x1, y1, _, _ in boxes
-                 if x1 - x0 >= SHADOW_MIN and y1 - y0 >= SHADOW_MIN] + boxes
+        boxes = [(x0 + dx, y0 + dy, x1 + dx, y1 + dy, SHADOW_COLOUR, SHADOW_DOTS)
+                 for (x0, y0, x1, y1, _, _), tall in zip(boxes, shape_heights(boxes))
+                 if x1 - x0 >= SHADOW_MIN and tall >= SHADOW_MIN] + boxes
         texts = [(round(x * uw), round(max(0, y) * uh), text, colour) for x, y, text, colour in glyphs]
         old, ids = cache["boxes"], cache["ids"]
         kept = []

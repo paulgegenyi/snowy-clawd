@@ -32,8 +32,8 @@ Pose keys:
 Keep everything inside the room. Clawd at the default x=1 leaves x 19-39 free
 for props; move him (p["x"]) when the props need the left side.
 
-Helpers: mix, float_hearts, ball, disc; paw (one paw in front of him), tilt (tip shapes over,
-such as a mug to his mouth) and along (where something moving between stops is at a tick).
+Helpers: mix, float_hearts, ball, disc; paw (one paw in front of him), turned, turn_point and oval
+(rotate shapes smoothly, such as a cup tipped to his mouth) and along (where something moving between stops is at a tick).
 
 A scene plugs in as a dict in a module of the scenes folder (see scenes/README.md).
 """
@@ -155,21 +155,51 @@ def disc(rects, cx, cy, r, colour):
             rects.append((cx - half, cy + dy - height / rows / 2, half * 2, height / rows + 0.01, colour))
 
 
-def tilt(rects, bottom, lean, band=0.5):
-    """Tip shapes over: each band of rows above `bottom` moves `lean` units
-    left per unit of height, so a mug's rim leans in to his mouth."""
+def oval(cx, cy, r, colour, sides=28):
+    """A smooth round shape for `turned` (r is its radius across, like disc's)."""
+    return ("poly", [(cx + r * math.cos(2 * math.pi * k / sides), cy + r * 6 / 13 * math.sin(2 * math.pi * k / sides))
+                     for k in range(sides)], colour)
+
+
+def turned(shapes, px, py, degrees, row=1 / 13):
+    """Shapes turned `degrees` clockwise on screen about the point (px, py),
+    redrawn as strips one screen pixel tall, so a cup or a teapot tips smoothly
+    instead of in steps. A shape is a rectangle (x, y, w, h, colour) or an
+    outline ("poly", [(x, y), ...], colour) such as `oval` makes; outlines must
+    have no dents. The turn is worked out in screen pixels (a unit is 6 x 13),
+    so nothing gets squashed. Each shape's strips stay together and in order,
+    so what was in front stays in front."""
+    a = math.radians(degrees)
+    c, s = math.cos(a), math.sin(a)
     out = []
-    for x, y, w, h, colour in rects:
-        k = math.floor((bottom - (y + h)) / band + 1e-6)
-        while True:
-            top, low = bottom - (k + 1) * band, bottom - k * band
-            a, b = max(y, top), min(y + h, low)
-            if b - a > 1e-6:
-                out.append((x - lean * (k + 0.5) * band, a, w, b - a, colour))
-            if top <= y:
-                break
-            k += 1
+    for shape in shapes:
+        if shape[0] == "poly":
+            points, colour = shape[1], shape[2]
+        elif not degrees:
+            out.append(shape)
+            continue
+        else:
+            x, y, w, h, colour = shape
+            points = ((x, y), (x + w, y), (x + w, y + h), (x, y + h))
+        corners = []
+        for cx, cy in points:
+            dx, dy = (cx - px) * 6, (cy - py) * 13
+            corners.append((px + (dx * c - dy * s) / 6, py + (dx * s + dy * c) / 13))
+        ys = [q[1] for q in corners]
+        for r in range(math.floor(min(ys) / row), math.ceil(max(ys) / row)):
+            mid = (r + 0.5) * row
+            xs = [x0 + (mid - y0) * (x1 - x0) / (y1 - y0)
+                  for (x0, y0), (x1, y1) in zip(corners, corners[1:] + corners[:1]) if min(y0, y1) <= mid < max(y0, y1)]
+            if len(xs) >= 2 and max(xs) - min(xs) > 0.05:
+                out.append((min(xs), r * row, max(xs) - min(xs), row * 1.2, colour))  # a hair taller: no seams when scaled
     return out
+
+
+def turn_point(x, y, px, py, degrees):
+    """Where the point (x, y) ends up when turned like `turned` does."""
+    a = math.radians(degrees)
+    dx, dy = (x - px) * 6, (y - py) * 13
+    return px + (dx * math.cos(a) - dy * math.sin(a)) / 6, py + (dx * math.sin(a) + dy * math.cos(a)) / 13
 
 
 def paw(front, px, py):

@@ -1,9 +1,11 @@
 """Shows a test copy of Clawd for a few seconds over a plain backdrop, light on
 the left and dark on the right, in two scenes, and saves a picture of each so
-his drop shadow can be judged on both. Run: python shadow_check.py"""
+his drop shadow can be judged on both. Run: python shadow_check.py [scene[:tick] ...]
+(default: fireplace and cozy_kitten; coffee:30 shows the coffee scene at tick 30)."""
 import ctypes
 import importlib.util
 import os
+import sys
 import time
 import tkinter as tk
 
@@ -28,16 +30,22 @@ backdrop.update()
 c.root.lift()
 c.root.attributes("-topmost", True)
 c.always, c.mode = True, "fireplace"
-for scene, x in (("fireplace", 80), ("cozy_kitten", 80), ("fireplace", 110 + c.w), ("cozy_kitten", 110 + c.w)):
+picks = sys.argv[1:] or ["fireplace", "cozy_kitten"]
+for pick, x in [(pick, 80) for pick in picks] + [(pick, 110 + c.w) for pick in picks]:
+    scene, _, tick = pick.partition(":")
     c.mode = scene
     c.state = co.begin(scene, False)
+    if tick:
+        c.state.update(at=int(tick), len=10**6)
+        c.tick = lambda: None  # hold this moment still for the picture
     c.free = (x, 80)
     c.set_shown(True)
     c.place()
+    c.draw(*co.safe_scene(c.state))
     for _ in range(20):
         c.root.update()
         time.sleep(0.05)
     side = "light" if x < 100 else "dark"
-    ImageGrab.grab(bbox=(x - 10, 70, x + c.w + 10, 80 + c.h + 12)).save(os.path.join(OUT, f"shadow_{scene}_{side}.png"))
+    ImageGrab.grab(bbox=(x - 10, 70, x + c.w + 10, 80 + c.h + 12)).save(os.path.join(OUT, f"shadow_{pick.replace(':', '_')}_{side}.png"))
 c.root.destroy()
 print("saved shadow pictures beside this script")

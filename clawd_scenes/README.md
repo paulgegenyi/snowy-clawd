@@ -37,7 +37,9 @@ def pet(t, base_t, p, rects, front, glyphs): ...
   and lift must be different from every other scene's.
 
 The coordinates, his pose keys, the colours and the helpers (`mix`, `float_hearts`, `ball`, `disc`, `paw`,
-`tilt`, `along`) are described at the top of `clawd_kit.py`; `from clawd_kit import *` brings them in.
+`turned`, `turn_point`, `oval`, `along`) are described at the top of `clawd_kit.py`; `from clawd_kit import *`
+brings them in. `turned` really rotates shapes, at one-screen-pixel detail, so a cup can tip to his mouth
+and a teapot can pour.
 When he uses something (drinks, pours, writes), let his paw do it: bring the cup to his mouth, the teapot
 up by its handle. A prop that moves by itself while he stands beside it looks wrong.
 
