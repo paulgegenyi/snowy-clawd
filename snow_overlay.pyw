@@ -721,9 +721,9 @@ class Snow:
             below = u32.GetWindow(below, GW_HWNDNEXT)
         if below == self.claude:
             return
+        # Insert right after the window just above Claude (hidden or not): Windows
+        # quietly ignores "to the top" from a program that isn't in front.
         above = u32.GetWindow(self.claude, GW_HWNDPREV)
-        while above and above != self.hwnd and not u32.IsWindowVisible(above):
-            above = u32.GetWindow(above, GW_HWNDPREV)
         if above == self.hwnd:
             return
         topmost = above and u32.GetWindowLongW(above, GWL_EXSTYLE) & WS_EX_TOPMOST
