@@ -40,6 +40,7 @@ import os
 import random
 import sys
 import time
+import traceback
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +48,7 @@ DATA = os.path.join(os.path.expanduser("~"), ".claude", "snowy-clawd")  # settin
 os.makedirs(DATA, exist_ok=True)
 PID_FILE = os.path.join(DATA, "snow_overlay.pid")
 STATUS_FILE = os.path.join(DATA, "status.json")
+ERROR_LOG = os.path.join(DATA, "errors.log")
 SETTINGS_FILE = os.path.join(DATA, "settings.json")
 CLAWD_PID_FILE = os.path.join(DATA, "clawd_overlay.pid")
 PANEL_TITLE = "Snow & Clawd"
@@ -268,6 +270,40 @@ def find_claude_window():
         return None, ""
     hwnd = max(found)[1]
     return hwnd, titles.get(hwnd, "")
+
+
+def claude_app_open():
+    """True while the Claude desktop app runs, also with its window hidden or in the tray."""
+    found = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def visit(hwnd, _):
+        if user32.GetWindowTextLengthW(hwnd) and os.path.basename(process_path(window_pid(hwnd))).lower() == "claude.exe":
+            found.append(hwnd)
+            return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    return bool(found)
+
+
+_last_logged = [""]
+
+
+def log_error(where, text=None):
+    """Write an unexpected error to errors.log in the settings folder (once per
+    distinct error), so a problem leaves a trace instead of ending the program."""
+    text = text or traceback.format_exc()
+    if text == _last_logged[0]:
+        return
+    _last_logged[0] = text
+    try:
+        if os.path.exists(ERROR_LOG) and os.path.getsize(ERROR_LOG) > 200_000:
+            os.replace(ERROR_LOG, ERROR_LOG + ".old")
+        with open(ERROR_LOG, "a", encoding="utf-8") as file:
+            file.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {where}\n{text}\n")
+    except OSError:
+        pass
 
 
 def read_pid_file(path):
@@ -710,47 +746,57 @@ class Snow:
         else:
             u32.ShowWindow(self.hwnd, SW_HIDE)
 
+    def right_above_claude(self):
+        below = u32.GetWindow(self.hwnd, GW_HWNDNEXT)
+        while below and below != self.claude and not u32.IsWindowVisible(below):
+            below = u32.GetWindow(below, GW_HWNDNEXT)
+        return below == self.claude
+
     def keep_above_claude(self):
         """Sit directly above the Claude window in the stacking order, so the
         snow covers Claude and nothing else: any window in front of Claude
         covers the snow too."""
-        if not self.shown or self.claude is None:
+        if not self.shown or self.claude is None or self.right_above_claude():
             return
-        below = u32.GetWindow(self.hwnd, GW_HWNDNEXT)
-        while below and below != self.claude and not u32.IsWindowVisible(below):
-            below = u32.GetWindow(below, GW_HWNDNEXT)
-        if below == self.claude:
-            return
-        # Insert right after the window just above Claude (hidden or not): Windows
-        # quietly ignores "to the top" from a program that isn't in front.
+        flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+        # Windows quietly ignores "to the top" from a program that isn't in front,
+        # so the snow goes right after the window just above Claude (hidden or not).
         above = u32.GetWindow(self.claude, GW_HWNDPREV)
-        if above == self.hwnd:
-            return
-        topmost = above and u32.GetWindowLongW(above, GWL_EXSTYLE) & WS_EX_TOPMOST
-        u32.SetWindowPos(self.hwnd, None if not above or topmost else above, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
+        if above and above != self.hwnd and not u32.GetWindowLongW(above, GWL_EXSTYLE) & WS_EX_TOPMOST:
+            u32.SetWindowPos(self.hwnd, above, 0, 0, 0, 0, flags)
+        if not self.right_above_claude():
+            # Claude is the first ordinary window: step in just under Claude,
+            # then let Claude step under the snow.
+            u32.SetWindowPos(self.hwnd, self.claude, 0, 0, 0, 0, flags)
+            u32.SetWindowPos(self.claude, self.hwnd, 0, 0, 0, 0, flags)
 
     def front_changed(self, *_):
         try:
             self.keep_above_claude()
-        except OSError:
-            pass
+        except Exception:
+            log_error("snow, after a window change")
 
     def track(self, now):
-        if self.claude is None or not u32.IsWindow(self.claude):
+        if self.claude is not None and not u32.IsWindow(self.claude):
             self.claude = None
-            if now - self.last_search >= 1.0:
-                self.claude, self.title = find_claude_window()
-                self.last_search = now
-        if self.claude is None:
+        hidden = self.claude is not None and not u32.IsWindowVisible(self.claude)
+        if (self.claude is None or hidden) and now - self.last_search >= 1.0:
+            self.last_search = now
+            found, title = find_claude_window()
+            if found:
+                self.claude, self.title, hidden = found, title, False
+        if self.claude is None or hidden:
             self.set_shown(False)
             if now - self.last_seen > CLAUDE_GONE_SECONDS:
-                self.done = True
+                if claude_app_open():
+                    self.last_seen = now  # its window is hidden or in the tray: wait for it
+                else:
+                    self.done = True
             return
         self.last_seen = now
         if u32.GetForegroundWindow() == self.hwnd:
             u32.SetForegroundWindow(self.claude)
-        if u32.IsIconic(self.claude) or not user32.IsWindowVisible(self.claude):
+        if u32.IsIconic(self.claude):
             self.set_shown(False)
             return
         box = window_rect(self.claude)
@@ -804,8 +850,9 @@ class Snow:
                 try:
                     self.track(now)
                     self.follow_settings()
-                except OSError as problem:
-                    self.error = str(problem)
+                except Exception as problem:  # never let one bad moment end the snow
+                    self.error = repr(problem)
+                    log_error("snow")
                 if now >= next_status:
                     self.write_status()
                     next_status = now + 1.0

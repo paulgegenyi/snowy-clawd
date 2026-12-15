@@ -47,6 +47,7 @@ import subprocess
 import sys
 import time
 import tkinter as tk
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECTS = os.path.expanduser("~/.claude/projects")
@@ -1118,6 +1119,8 @@ class Clawd:
         self.canvas.bind("<B1-Motion>", self.on_drag)
         self.canvas.bind("<ButtonRelease-1>", self.on_release)
         self.canvas.bind("<ButtonPress-3>", self.on_menu)
+        self.root.report_callback_exception = lambda kind, value, trace: snow.log_error(
+            "clawd", "".join(traceback.format_exception(kind, value, trace)))
         self.root.after(0, self.track)
         self.root.after(0, self.tick)
 
@@ -1200,14 +1203,19 @@ class Clawd:
                 self.place()
 
     def track(self):
+        self.root.after(250, self.track)  # first, so one bad moment can't stop him following Claude
         now = time.time()
-        if self.claude is None or not user32.IsWindow(self.claude) or now - self.last_search > 5:
+        if (self.claude is None or not user32.IsWindow(self.claude) or now - self.last_search > 5
+                or (not user32.IsWindowVisible(self.claude) and now - self.last_search > 1)):
             self.claude, _ = snow.find_claude_window()
             self.last_search = now
         if self.claude is None:
             self.set_shown(False)
             if now - self.last_seen > snow.CLAUDE_GONE_SECONDS:
-                self.root.destroy()
+                if snow.claude_app_open():
+                    self.last_seen = now  # Claude's window is hidden or in the tray: wait for it
+                else:
+                    self.root.destroy()
                 return
         else:
             self.last_seen = now
@@ -1236,7 +1244,6 @@ class Clawd:
             self.last_work_check = now
         self.follow_settings()
         self.write_status()
-        self.root.after(250, self.track)
 
     def set_shown(self, shown):
         if shown == self.shown:
@@ -1375,6 +1382,7 @@ class Clawd:
     # -- the animation --
 
     def tick(self):
+        self.root.after(TICK_MS, self.tick)
         self.state = advance(self.state, self.working, self.grab is not None and self.grab["moved"],
                              self.mode, self.change_ticks)
         if self.shown:
@@ -1383,7 +1391,6 @@ class Clawd:
             if sig != self.sig:
                 self.sig = sig
                 self.draw(rects, glyphs)
-        self.root.after(TICK_MS, self.tick)
 
     def draw(self, rects, glyphs, canvas=None):
         """Bring the canvas to this frame, touching only the shapes that changed
