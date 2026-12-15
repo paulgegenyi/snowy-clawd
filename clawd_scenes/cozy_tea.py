@@ -61,8 +61,8 @@ POT_REST = (21.0, 5.2)      # the teapot on the table, its handle in his paw
 CUP_AT = (24.9, 5.05)       # the cup on its saucer, where the spout pours when he tips the pot
 GRIP = (-2.0, -0.05)        # his paw on the handle, from the teapot's middle
 # The teapot over a loop: (tick, middle x, middle y, degrees turned).
-POT = [(0, 21.0, 5.2, 0), (10, 21.0, 5.2, 0), (13, 22.9, 3.45, 0), (16, 22.9, 3.45, 55), (27, 22.9, 3.45, 55),
-       (30, 22.9, 3.45, 0), (33, 21.0, 5.2, 0)]
+POT = [(0, 21.0, 5.2, 0), (10, 21.0, 5.2, 0), (13, 22.9, 3.25, 0), (16, 22.9, 3.25, 45), (27, 22.9, 3.25, 45),
+       (30, 22.9, 3.25, 0), (33, 21.0, 5.2, 0)]
 # The cup over a loop, once his paw has it: (tick, rim middle x, y, degrees turned).
 CUP = [(44, 24.9, 5.05, 0), (46, 20.6, 4.7, 0), (48, 14.5, 5.3, 0), (49, 11.6, 5.8, 0), (51, 10.8, 5.9, -42),
        (61, 10.8, 5.9, -42), (63, 11.6, 5.8, 0), (64, 14.5, 5.3, 0), (66, 20.6, 4.7, 0), (68, 24.9, 5.05, 0)]
