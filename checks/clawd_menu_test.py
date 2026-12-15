@@ -4,7 +4,9 @@ it is saved and followed, then opens the real pop-up menu at a spot on the
 screen, moves into the first group with the arrow keys (sent to the menu
 itself, not to the keyboard), checks the preview card plays the hovered scene,
 saves a picture of the menu and the card beside this script, and closes it.
-Run: python clawd_menu_test.py"""
+Run: python clawd_menu_test.py
+While the real Clawd is in use, set LEAVE_SCENE=1 to skip the scene pick, which
+the real Clawd would otherwise follow for a few seconds."""
 import ctypes
 import ctypes.wintypes as wt
 import importlib.util
@@ -35,9 +37,10 @@ for i in range(menu.index("end") + 1):
 print("menu entries:", entries)
 print("groups:", [(group, len(items)) for group, items in co.GROUPS], "| scenes in all:", len(co.SCENES) - 1)
 
-c.scene_var.set("fireplace")
-c.choose_scene()
-print("saved scene:", snow.load_settings()["clawd"]["scene"], "| Clawd now follows:", c.mode)
+if not os.environ.get("LEAVE_SCENE"):
+    c.scene_var.set("fireplace")
+    c.choose_scene()
+    print("saved scene:", snow.load_settings()["clawd"]["scene"], "| Clawd now follows:", c.mode)
 
 
 def menu_window():

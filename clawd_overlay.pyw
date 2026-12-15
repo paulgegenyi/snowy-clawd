@@ -1109,7 +1109,6 @@ class Clawd:
         self.at = None                    # where he is while being dragged, in screen pixels
         self.menu_open = False
         self.scene_var = tk.StringVar(value=self.mode)
-        self.snow_var = tk.BooleanVar(value=False)
         self.always_var = tk.BooleanVar(value=self.always)
         self.preview = ScenePreview(self)
         self.drawn = {}                   # per canvas: the shapes on it now, so a frame only changes what moved
@@ -1306,15 +1305,17 @@ class Clawd:
             menu.add_cascade(label=f"{group}   ({len(items)})", menu=sub)
         menu.bind("<<MenuSelect>>", self.hovered)
         menu.add_separator()
-        self.snow_var.set(snow.is_running(snow.read_pid()))
-        menu.add_checkbutton(label="Snow falling", variable=self.snow_var, command=self.toggle_snow)
+        snowing = snow.is_running(snow.read_pid())
+        menu.add_command(label="Stop the snow" if snowing else "Start the snow", command=lambda: self.set_snow(not snowing))
         self.always_var.set(snow.load_settings()["clawd"]["always"])
         menu.add_checkbutton(label="Clawd always on top", variable=self.always_var,
                              command=lambda: self.set_setting("clawd", "always", bool(self.always_var.get())))
         menu.add_command(label="Snow & Clawd settings…", command=lambda: launch("panel.pyw"))
         menu.add_separator()
         menu.add_command(label="Back to the top-right corner", command=self.back_to_corner)
-        menu.add_command(label="Hide Clawd", command=self.hide)
+        menu.add_command(label="Stop Clawd", command=self.hide)
+        if snowing:
+            menu.add_command(label="Stop the snow and Clawd", command=self.stop_both)
         return menu
 
     def remember(self, part, on):
@@ -1355,9 +1356,13 @@ class Clawd:
         snow.save_settings(settings)
         self.follow_settings()
 
-    def toggle_snow(self):
-        self.remember("snow", bool(self.snow_var.get()))
-        launch("snow_overlay.pyw", "start" if self.snow_var.get() else "stop")
+    def set_snow(self, on):
+        self.remember("snow", on)
+        launch("snow_overlay.pyw", "start" if on else "stop")
+
+    def stop_both(self):
+        self.set_snow(False)
+        self.hide()
 
     def back_to_corner(self):
         self.spot = self.default_spot()

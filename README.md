@@ -95,7 +95,7 @@ In **Surprise me** he also hops, walks, thinks and yawns in between.
 |---|---|
 | **Drag** him | He reacts to whatever he was doing. Wrapped in his blanket he shivers ("brr!") with his feet sticking out. With hot chocolate he holds the mug up high ("my cocoa!"). In bed he keeps sleeping, hugging his pillow. His scene (fireplace, lights, bed, desk, tree…) comes along while you carry him, so you see how much room he'll take. Let go and he's straight back in it, and remembers the new spot |
 | **Click** him | Each scene has its own reaction: hearts over his blanket by the fire, a marshmallow popping out of his mug, every Christmas light flashing at once, one sleepy eye opening in bed, a heart on his laptop screen… |
-| **Right-click** him | His menu: the scenes by group (hover one for a live preview), turn the snow on or off, **Clawd always on top**, open the settings, put him back in the top-right corner, or hide him |
+| **Right-click** him | His menu: the scenes by group (hover one for a live preview), **Stop the snow** (or Start the snow), **Clawd always on top**, open the settings, put him back in the top-right corner, **Stop Clawd**, or **Stop the snow and Clawd**. Whatever you stop stays off at the next start; type `/snowy on` to bring them back |
 
 <p align="center">
   <img src="docs/images/reactions.png" alt="Clawd picked up and clicked in six scenes: fireplace, hot chocolate, Christmas lights, bed, laptop and tree" width="640">
