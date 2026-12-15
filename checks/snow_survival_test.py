@@ -103,15 +103,25 @@ u.SetForegroundWindow(claude)
 took = wait_until(lambda: directly_on_claude(claude), 2.0)
 report("1b. Claude back in front: snow directly on Claude", took is not None, f"after {took} s")
 
-# 2. the snow shoved behind another window that is behind Claude (how it got lost before)
-lower = u.GetWindow(claude, 2)
-while lower and (lower == snow_hwnd() or not u.IsWindowVisible(lower)):
-    lower = u.GetWindow(lower, 2)
-u.SetWindowPos(snow_hwnd(), lower, 0, 0, 0, 0, FLAGS)
-moved = not directly_on_claude(claude)
-took = wait_until(lambda: directly_on_claude(claude), 2.0)
-report("2. snow shoved behind a window under Claude comes back onto Claude", moved and took is not None,
-       f"really moved: {moved}, back after {took} s")
+# 2. switching quickly back and forth between another window and Claude, 10 times
+other = tk.Tk()
+other.overrideredirect(True)
+other.geometry("900x600+300+200")
+other.configure(bg="#2b6cb0")
+other.update()
+other_hwnd = u.GetParent(other.winfo_id()) or other.winfo_id()
+times = []
+for _ in range(10):
+    u.SetForegroundWindow(other_hwnd)
+    other.update()
+    time.sleep(0.3)
+    other.update()
+    u.SetForegroundWindow(claude)
+    other.update()
+    times.append(wait_until(lambda: directly_on_claude(claude), 2.0))
+other.destroy()
+report("2. ten quick switches: snow back directly on Claude every time", None not in times,
+       f"slowest {max(t for t in times if t is not None) if any(t is not None for t in times) else '-'} s, missed {times.count(None)}")
 
 # 3. the swap, done from a program that is not in front
 u.SetWindowPos(snow_hwnd(), claude, 0, 0, 0, 0, FLAGS)
